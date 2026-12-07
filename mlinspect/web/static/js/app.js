@@ -171,7 +171,14 @@ async function runPipeline() {
     await renderTable();
   } catch (e) {
     console.error(e);
-    setStatus(`Error: ${esc(e.message)}`, 'error');
+    if (/Out of Memory/i.test(e.message)) {
+      state.wasm[key()] = { oom: true };
+      setStatus('Out of memory: DuckDB-WASM can use at most 4 GB (32-bit WebAssembly). '
+        + 'Switch to views (results are not materialized) or to a smaller data size.', 'error');
+      await engine.reset().catch(() => {}); // release the memory of the partial run
+    } else {
+      setStatus(`Error: ${esc(e.message)}`, 'error');
+    }
   } finally {
     setBusy(false);
   }
@@ -432,7 +439,8 @@ function renderRuntime() {
     if (e.key === 'wasm') {
       const t = state.wasm[key()];
       rows.push({ engine: e.key, label: e.label, timings: t && t.pipeline !== undefined ? t : null,
-        note: `this browser, ${state.resultRows ? `${state.resultRows.toLocaleString()} result rows` : ''}` });
+        note: t?.oom ? 'out of memory in this browser (DuckDB-WASM: at most 4 GB), use views or a smaller data size'
+          : `this browser, ${state.resultRows ? `${state.resultRows.toLocaleString()} result rows` : ''}` });
       continue;
     }
     const m = measurementFor(e.key);

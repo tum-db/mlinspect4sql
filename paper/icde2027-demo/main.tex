@@ -247,17 +247,22 @@ histogram into the input distribution while we compare with the main lineage.
 \begin{figure}[t]
   \centering
   \input{figures/scaling.tex}
-  \caption{Runtime over the data size (log scale, materialized mode for DuckDB).}
+  \caption{Runtime over the data size (log scale, materialized mode for DuckDB). DuckDB-WASM runs out of memory for
+  the adult pipelines at $100\times$.}
   \label{fig:scaling}
 \end{figure}
 
 \textbf{Runtime.} Table~\ref{tab:runtime} and Fig.~\ref{fig:scaling} summarize the results. At the original data size
 all pipelines are inspected in the browser in less than \wasmMaxOne{}\,s, which allows interactive exploration. Inspection
 in DuckDB-WASM is \wasmVsPandasCompas{} (COMPAS) faster than the pandas-based mlinspect, mainly because the histograms
-are computed by aggregation queries instead of by propagating annotations row by row through Python. Compared to native
-DuckDB, WebAssembly costs a factor of \wasmVsNativeAvg{} on average---mostly in loading CSV files and in materializing
-results without multi-threading. Re-running the inspection for another sensitive column takes \inspectionMax{}\,ms or
-less at the original size.
+are computed by aggregation queries instead of by propagating annotations row by row through Python. DuckDB-WASM is on
+par with native DuckDB driven from Python (geometric mean factor \wasmVsNativeAvg{} over all configurations); it
+falls behind at $100\times$, where the single-threaded WebAssembly build loads and materializes millions of rows.
+Re-running the inspection for another sensitive column takes \inspectionMax{}\,ms or less at the original size.
+The browser also sets a hard limit: WebAssembly addresses at most 4\,GB, and DuckDB-WASM runs in memory without
+spilling to disk. Materializing all intermediate results of the adult pipelines at \wasmOOMRows{} (3.2\,M rows)
+exceeds it (\wasmOOM{} OOM entries in Table~\ref{tab:runtime}), while lazily evaluated views still succeed---the
+interface then suggests to switch the mode.
 
 \textbf{Footprint.} The DuckDB-WASM module is downloaded once (\wasmSize{}\,MB uncompressed, cached by the browser);
 the application itself is \appSize{}\,KB and the pipeline bundles are \bundleSizeMin--\bundleSizeMax{}\,KB.

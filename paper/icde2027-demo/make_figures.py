@@ -44,7 +44,8 @@ def main(wasm_path):
             cells = [get("pandas", name, "view", scale)]
             for engine in ("duckdb", "wasm"):
                 cells += [get(engine, name, "view", scale), get(engine, name, "materialized", scale)]
-            values = [f"{total(c) / 1000:.2f}" if c else "--" for c in cells]
+            # an empty DuckDB-WASM result: the run failed with "Out of Memory" (32-bit WebAssembly, at most 4 GB)
+            values = [f"{total(c) / 1000:.2f}" if c else ("OOM" if c == {} else "--") for c in cells]
             best = min(range(len(cells)), key=lambda j: total(cells[j]) if cells[j] else 1e18)
             values[best] = f"\\textbf{{{values[best]}}}"
             label = f"\\multirow{{3}}{{*}}{{{TITLES[name]}}}" if i == 0 else ""
@@ -109,6 +110,9 @@ def main(wasm_path):
                 if n and w:
                     factors.append(total(w) / total(n))
     macros["wasmVsNativeAvg"] = f"{statistics.geometric_mean(factors):.1f}"
+    oom = [(n, m, x) for n in SCENARIOS for m in ("view", "materialized") for x in SCALES if get("wasm", n, m, x) == {}]
+    macros["wasmOOM"] = str(len(oom))
+    macros["wasmOOMRows"] = f"{max(x for _, _, x in oom)}$\\times$" if oom else "--"
     macros["wasmMaxOne"] = f"{max(total(get('wasm', n, 'materialized', 1)) for n in SCENARIOS) / 1000:.1f}"
     macros["inspectionMax"] = f"{max(get('wasm', n, 'materialized', 1)['inspection'] for n in SCENARIOS):.0f}"
     hv, hm = get("wasm", "healthcare", "view", 1), get("wasm", "healthcare", "materialized", 1)
