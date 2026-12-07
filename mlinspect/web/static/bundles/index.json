@@ -1,0 +1,28 @@
+{
+ "scenarios": [
+  {
+   "name": "healthcare",
+   "title": "Healthcare",
+   "description": "Predict which patients are at a higher risk of complications. Two tables are joined, a group-by aggregate defines the label and a selection keeps two counties only.",
+   "file": "bundles/healthcare.json"
+  },
+  {
+   "name": "compas",
+   "title": "COMPAS",
+   "description": "Predict the recidivism risk score of defendants. A chain of selections filters the training data before imputation, one-hot encoding and binning.",
+   "file": "bundles/compas.json"
+  },
+  {
+   "name": "adult_simple",
+   "title": "Adult (simple)",
+   "description": "Predict whether a person earns more than 50K. Rows with missing values are dropped (dropna) before one-hot encoding and scaling.",
+   "file": "bundles/adult_simple.json"
+  },
+  {
+   "name": "adult_complex",
+   "title": "Adult (complex)",
+   "description": "Nested scikit-learn pipeline on the adult income data with imputation of missing categorical values, one-hot encoding and standard scaling.",
+   "file": "bundles/adult_complex.json"
+  }
+ ]
+}

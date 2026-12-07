@@ -18,6 +18,8 @@ gorilla==0.4.0
 tableschema==1.20.2
 sqlalchemy==1.4.18
 psycopg2-binary==2.8.6
+duckdb>=0.10
+pyarrow
 astor
 faker
 

@@ -1,0 +1,1787 @@
+{
+ "format": "mlinspect-bundle/1",
+ "name": "compas",
+ "title": "COMPAS",
+ "description": "Predict the recidivism risk score of defendants. A chain of selections filters the training data before imputation, one-hot encoding and binning.",
+ "python": "\"\"\"Predicting the recidivism risk score of defendants (COMPAS)\"\"\"\nimport pandas as pd\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder, KBinsDiscretizer, label_binarize\n\ntrain_data = pd.read_csv(\"compas_train.csv\", na_values='', index_col=0)\ntest_data = pd.read_csv(\"compas_test.csv\", na_values='', index_col=0)\n\ntrain_data = train_data[\n    ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest',\n     'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']]\ntest_data = test_data[\n    ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest',\n     'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']]\n\ntrain_data = train_data[(train_data['days_b_screening_arrest'] <= 30) & (train_data['days_b_screening_arrest'] >= -30)]\ntrain_data = train_data[train_data['is_recid'] != -1]\ntrain_data = train_data[train_data['c_charge_degree'] != \"O\"]\ntrain_data = train_data[train_data['score_text'] != 'N/A']\n\ntrain_data = train_data.replace('Medium', \"Low\")\ntest_data = test_data.replace('Medium', \"Low\")\n\ntrain_labels = label_binarize(train_data['score_text'], classes=['High', 'Low'])\ntest_labels = label_binarize(test_data['score_text'], classes=['High', 'Low'])\n\nimpute1_and_onehot = Pipeline([('imputer1', SimpleImputer(strategy='most_frequent')),\n                               ('onehot', OneHotEncoder(handle_unknown='ignore'))])\nimpute2_and_bin = Pipeline([('imputer2', SimpleImputer(strategy='mean')),\n                            ('discretizer', KBinsDiscretizer(n_bins=4, encode='ordinal', strategy='uniform'))])\n\nfeaturizer = ColumnTransformer(transformers=[\n    ('impute1_and_onehot', impute1_and_onehot, ['is_recid']),\n    ('impute2_and_bin', impute2_and_bin, ['age'])\n])\n\npipeline = Pipeline([\n    ('features', featurizer),\n    ('classifier', LogisticRegression())\n])\n\npipeline.fit(train_data, train_labels.ravel())\nprint(pipeline.score(test_data, test_labels.ravel()))\n",
+ "default_sensitive": [
+  "race",
+  "sex"
+ ],
+ "scale_keys": {},
+ "sources": [
+  {
+   "op_id": 0,
+   "table": "compas_train_1_mlinid0",
+   "view": "compas_train_1_mlinid0_ctid",
+   "tracking_col": "compas_train_1_mlinid0_ctid",
+   "file": "compas_train.csv",
+   "url": "data/compas/compas_train.csv",
+   "columns": [
+    "Unnamed: 0",
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "load_sql": [
+    "CREATE TABLE compas_train_1_mlinid0 (\n\t\"Unnamed: 0\" INT,\n\t\"id\" INT,\n\t\"name\" VARCHAR(100),\n\t\"first\" VARCHAR(100),\n\t\"last\" VARCHAR(100),\n\t\"compas_screening_date\" VARCHAR(100),\n\t\"sex\" VARCHAR(100),\n\t\"dob\" VARCHAR(100),\n\t\"age\" INT,\n\t\"age_cat\" VARCHAR(100),\n\t\"race\" VARCHAR(100),\n\t\"juv_fel_count\" INT,\n\t\"decile_score\" INT,\n\t\"juv_misd_count\" INT,\n\t\"juv_other_count\" INT,\n\t\"priors_count\" INT,\n\t\"days_b_screening_arrest\" FLOAT,\n\t\"c_jail_in\" VARCHAR(100),\n\t\"c_jail_out\" VARCHAR(100),\n\t\"c_case_number\" VARCHAR(100),\n\t\"c_offense_date\" VARCHAR(100),\n\t\"c_arrest_date\" VARCHAR(100),\n\t\"c_days_from_compas\" FLOAT,\n\t\"c_charge_degree\" VARCHAR(100),\n\t\"c_charge_desc\" VARCHAR(100),\n\t\"is_recid\" INT,\n\t\"r_case_number\" VARCHAR(100),\n\t\"r_charge_degree\" VARCHAR(100),\n\t\"r_days_from_arrest\" FLOAT,\n\t\"r_offense_date\" VARCHAR(100),\n\t\"r_charge_desc\" VARCHAR(100),\n\t\"r_jail_in\" VARCHAR(100),\n\t\"r_jail_out\" VARCHAR(100),\n\t\"violent_recid\" FLOAT,\n\t\"is_violent_recid\" INT,\n\t\"vr_case_number\" VARCHAR(100),\n\t\"vr_charge_degree\" VARCHAR(100),\n\t\"vr_offense_date\" VARCHAR(100),\n\t\"vr_charge_desc\" VARCHAR(100),\n\t\"type_of_assessment\" VARCHAR(100),\n\t\"decile_score.1\" INT,\n\t\"score_text\" VARCHAR(100),\n\t\"screening_date\" VARCHAR(100),\n\t\"v_type_of_assessment\" VARCHAR(100),\n\t\"v_decile_score\" INT,\n\t\"v_score_text\" VARCHAR(100),\n\t\"v_screening_date\" VARCHAR(100),\n\t\"in_custody\" VARCHAR(100),\n\t\"out_custody\" VARCHAR(100),\n\t\"priors_count.1\" INT,\n\t\"start\" INT,\n\t\"end\" INT,\n\t\"event\" INT,\n\t\"two_year_recid\" INT,\n\tindex_mlinspect SERIAL PRIMARY KEY\n)",
+    "COPY compas_train_1_mlinid0(\"Unnamed: 0\", \"id\", \"name\", \"first\", \"last\", \"compas_screening_date\", \"sex\", \"dob\", \"age\", \"age_cat\", \"race\", \"juv_fel_count\", \"decile_score\", \"juv_misd_count\", \"juv_other_count\", \"priors_count\", \"days_b_screening_arrest\", \"c_jail_in\", \"c_jail_out\", \"c_case_number\", \"c_offense_date\", \"c_arrest_date\", \"c_days_from_compas\", \"c_charge_degree\", \"c_charge_desc\", \"is_recid\", \"r_case_number\", \"r_charge_degree\", \"r_days_from_arrest\", \"r_offense_date\", \"r_charge_desc\", \"r_jail_in\", \"r_jail_out\", \"violent_recid\", \"is_violent_recid\", \"vr_case_number\", \"vr_charge_degree\", \"vr_offense_date\", \"vr_charge_desc\", \"type_of_assessment\", \"decile_score.1\", \"score_text\", \"screening_date\", \"v_type_of_assessment\", \"v_decile_score\", \"v_score_text\", \"v_screening_date\", \"in_custody\", \"out_custody\", \"priors_count.1\", \"start\", \"end\", \"event\", \"two_year_recid\") FROM 'compas_train.csv' WITH (DELIMITER ',', NULL '', FORMAT CSV, HEADER TRUE)"
+   ],
+   "line": 9,
+   "scaled_load_sql": "INSERT INTO compas_train_1_mlinid0 (\"Unnamed: 0\", \"id\", \"name\", \"first\", \"last\", \"compas_screening_date\", \"sex\", \"dob\", \"age\", \"age_cat\", \"race\", \"juv_fel_count\", \"decile_score\", \"juv_misd_count\", \"juv_other_count\", \"priors_count\", \"days_b_screening_arrest\", \"c_jail_in\", \"c_jail_out\", \"c_case_number\", \"c_offense_date\", \"c_arrest_date\", \"c_days_from_compas\", \"c_charge_degree\", \"c_charge_desc\", \"is_recid\", \"r_case_number\", \"r_charge_degree\", \"r_days_from_arrest\", \"r_offense_date\", \"r_charge_desc\", \"r_jail_in\", \"r_jail_out\", \"violent_recid\", \"is_violent_recid\", \"vr_case_number\", \"vr_charge_degree\", \"vr_offense_date\", \"vr_charge_desc\", \"type_of_assessment\", \"decile_score.1\", \"score_text\", \"screening_date\", \"v_type_of_assessment\", \"v_decile_score\", \"v_score_text\", \"v_screening_date\", \"in_custody\", \"out_custody\", \"priors_count.1\", \"start\", \"end\", \"event\", \"two_year_recid\") SELECT TRY_CAST(NULLIF(c0, '') AS INTEGER), TRY_CAST(NULLIF(c1, '') AS INTEGER), c2, c3, c4, c5, c6, c7, TRY_CAST(NULLIF(c8, '') AS INTEGER), c9, c10, TRY_CAST(NULLIF(c11, '') AS INTEGER), TRY_CAST(NULLIF(c12, '') AS INTEGER), TRY_CAST(NULLIF(c13, '') AS INTEGER), TRY_CAST(NULLIF(c14, '') AS INTEGER), TRY_CAST(NULLIF(c15, '') AS INTEGER), TRY_CAST(NULLIF(c16, '') AS DOUBLE), c17, c18, c19, c20, c21, TRY_CAST(NULLIF(c22, '') AS DOUBLE), c23, c24, TRY_CAST(NULLIF(c25, '') AS INTEGER), c26, c27, TRY_CAST(NULLIF(c28, '') AS DOUBLE), c29, c30, c31, c32, TRY_CAST(NULLIF(c33, '') AS DOUBLE), TRY_CAST(NULLIF(c34, '') AS INTEGER), c35, c36, c37, c38, c39, TRY_CAST(NULLIF(c40, '') AS INTEGER), c41, c42, c43, TRY_CAST(NULLIF(c44, '') AS INTEGER), c45, c46, c47, c48, TRY_CAST(NULLIF(c49, '') AS INTEGER), TRY_CAST(NULLIF(c50, '') AS INTEGER), TRY_CAST(NULLIF(c51, '') AS INTEGER), TRY_CAST(NULLIF(c52, '') AS INTEGER), TRY_CAST(NULLIF(c53, '') AS INTEGER) FROM read_csv('compas_train.csv', delim=',', header=true, nullstr='', quote='\"', escape='\"', columns={'c0': 'VARCHAR', 'c1': 'VARCHAR', 'c2': 'VARCHAR', 'c3': 'VARCHAR', 'c4': 'VARCHAR', 'c5': 'VARCHAR', 'c6': 'VARCHAR', 'c7': 'VARCHAR', 'c8': 'VARCHAR', 'c9': 'VARCHAR', 'c10': 'VARCHAR', 'c11': 'VARCHAR', 'c12': 'VARCHAR', 'c13': 'VARCHAR', 'c14': 'VARCHAR', 'c15': 'VARCHAR', 'c16': 'VARCHAR', 'c17': 'VARCHAR', 'c18': 'VARCHAR', 'c19': 'VARCHAR', 'c20': 'VARCHAR', 'c21': 'VARCHAR', 'c22': 'VARCHAR', 'c23': 'VARCHAR', 'c24': 'VARCHAR', 'c25': 'VARCHAR', 'c26': 'VARCHAR', 'c27': 'VARCHAR', 'c28': 'VARCHAR', 'c29': 'VARCHAR', 'c30': 'VARCHAR', 'c31': 'VARCHAR', 'c32': 'VARCHAR', 'c33': 'VARCHAR', 'c34': 'VARCHAR', 'c35': 'VARCHAR', 'c36': 'VARCHAR', 'c37': 'VARCHAR', 'c38': 'VARCHAR', 'c39': 'VARCHAR', 'c40': 'VARCHAR', 'c41': 'VARCHAR', 'c42': 'VARCHAR', 'c43': 'VARCHAR', 'c44': 'VARCHAR', 'c45': 'VARCHAR', 'c46': 'VARCHAR', 'c47': 'VARCHAR', 'c48': 'VARCHAR', 'c49': 'VARCHAR', 'c50': 'VARCHAR', 'c51': 'VARCHAR', 'c52': 'VARCHAR', 'c53': 'VARCHAR'}, auto_detect=false) src, range({SCALE}) rep(r)"
+  },
+  {
+   "op_id": 1,
+   "table": "compas_test_2_mlinid1",
+   "view": "compas_test_2_mlinid1_ctid",
+   "tracking_col": "compas_test_2_mlinid1_ctid",
+   "file": "compas_test.csv",
+   "url": "data/compas/compas_test.csv",
+   "columns": [
+    "Unnamed: 0",
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "load_sql": [
+    "CREATE TABLE compas_test_2_mlinid1 (\n\t\"Unnamed: 0\" INT,\n\t\"id\" INT,\n\t\"name\" VARCHAR(100),\n\t\"first\" VARCHAR(100),\n\t\"last\" VARCHAR(100),\n\t\"compas_screening_date\" VARCHAR(100),\n\t\"sex\" VARCHAR(100),\n\t\"dob\" VARCHAR(100),\n\t\"age\" INT,\n\t\"age_cat\" VARCHAR(100),\n\t\"race\" VARCHAR(100),\n\t\"juv_fel_count\" INT,\n\t\"decile_score\" INT,\n\t\"juv_misd_count\" INT,\n\t\"juv_other_count\" INT,\n\t\"priors_count\" INT,\n\t\"days_b_screening_arrest\" FLOAT,\n\t\"c_jail_in\" VARCHAR(100),\n\t\"c_jail_out\" VARCHAR(100),\n\t\"c_case_number\" VARCHAR(100),\n\t\"c_offense_date\" VARCHAR(100),\n\t\"c_arrest_date\" VARCHAR(100),\n\t\"c_days_from_compas\" FLOAT,\n\t\"c_charge_degree\" VARCHAR(100),\n\t\"c_charge_desc\" VARCHAR(100),\n\t\"is_recid\" INT,\n\t\"r_case_number\" VARCHAR(100),\n\t\"r_charge_degree\" VARCHAR(100),\n\t\"r_days_from_arrest\" FLOAT,\n\t\"r_offense_date\" VARCHAR(100),\n\t\"r_charge_desc\" VARCHAR(100),\n\t\"r_jail_in\" VARCHAR(100),\n\t\"r_jail_out\" VARCHAR(100),\n\t\"violent_recid\" FLOAT,\n\t\"is_violent_recid\" INT,\n\t\"vr_case_number\" VARCHAR(100),\n\t\"vr_charge_degree\" VARCHAR(100),\n\t\"vr_offense_date\" VARCHAR(100),\n\t\"vr_charge_desc\" VARCHAR(100),\n\t\"type_of_assessment\" VARCHAR(100),\n\t\"decile_score.1\" INT,\n\t\"score_text\" VARCHAR(100),\n\t\"screening_date\" VARCHAR(100),\n\t\"v_type_of_assessment\" VARCHAR(100),\n\t\"v_decile_score\" INT,\n\t\"v_score_text\" VARCHAR(100),\n\t\"v_screening_date\" VARCHAR(100),\n\t\"in_custody\" VARCHAR(100),\n\t\"out_custody\" VARCHAR(100),\n\t\"priors_count.1\" INT,\n\t\"start\" INT,\n\t\"end\" INT,\n\t\"event\" INT,\n\t\"two_year_recid\" INT,\n\tindex_mlinspect SERIAL PRIMARY KEY\n)",
+    "COPY compas_test_2_mlinid1(\"Unnamed: 0\", \"id\", \"name\", \"first\", \"last\", \"compas_screening_date\", \"sex\", \"dob\", \"age\", \"age_cat\", \"race\", \"juv_fel_count\", \"decile_score\", \"juv_misd_count\", \"juv_other_count\", \"priors_count\", \"days_b_screening_arrest\", \"c_jail_in\", \"c_jail_out\", \"c_case_number\", \"c_offense_date\", \"c_arrest_date\", \"c_days_from_compas\", \"c_charge_degree\", \"c_charge_desc\", \"is_recid\", \"r_case_number\", \"r_charge_degree\", \"r_days_from_arrest\", \"r_offense_date\", \"r_charge_desc\", \"r_jail_in\", \"r_jail_out\", \"violent_recid\", \"is_violent_recid\", \"vr_case_number\", \"vr_charge_degree\", \"vr_offense_date\", \"vr_charge_desc\", \"type_of_assessment\", \"decile_score.1\", \"score_text\", \"screening_date\", \"v_type_of_assessment\", \"v_decile_score\", \"v_score_text\", \"v_screening_date\", \"in_custody\", \"out_custody\", \"priors_count.1\", \"start\", \"end\", \"event\", \"two_year_recid\") FROM 'compas_test.csv' WITH (DELIMITER ',', NULL '', FORMAT CSV, HEADER TRUE)"
+   ],
+   "line": 10,
+   "scaled_load_sql": "INSERT INTO compas_test_2_mlinid1 (\"Unnamed: 0\", \"id\", \"name\", \"first\", \"last\", \"compas_screening_date\", \"sex\", \"dob\", \"age\", \"age_cat\", \"race\", \"juv_fel_count\", \"decile_score\", \"juv_misd_count\", \"juv_other_count\", \"priors_count\", \"days_b_screening_arrest\", \"c_jail_in\", \"c_jail_out\", \"c_case_number\", \"c_offense_date\", \"c_arrest_date\", \"c_days_from_compas\", \"c_charge_degree\", \"c_charge_desc\", \"is_recid\", \"r_case_number\", \"r_charge_degree\", \"r_days_from_arrest\", \"r_offense_date\", \"r_charge_desc\", \"r_jail_in\", \"r_jail_out\", \"violent_recid\", \"is_violent_recid\", \"vr_case_number\", \"vr_charge_degree\", \"vr_offense_date\", \"vr_charge_desc\", \"type_of_assessment\", \"decile_score.1\", \"score_text\", \"screening_date\", \"v_type_of_assessment\", \"v_decile_score\", \"v_score_text\", \"v_screening_date\", \"in_custody\", \"out_custody\", \"priors_count.1\", \"start\", \"end\", \"event\", \"two_year_recid\") SELECT TRY_CAST(NULLIF(c0, '') AS INTEGER), TRY_CAST(NULLIF(c1, '') AS INTEGER), c2, c3, c4, c5, c6, c7, TRY_CAST(NULLIF(c8, '') AS INTEGER), c9, c10, TRY_CAST(NULLIF(c11, '') AS INTEGER), TRY_CAST(NULLIF(c12, '') AS INTEGER), TRY_CAST(NULLIF(c13, '') AS INTEGER), TRY_CAST(NULLIF(c14, '') AS INTEGER), TRY_CAST(NULLIF(c15, '') AS INTEGER), TRY_CAST(NULLIF(c16, '') AS DOUBLE), c17, c18, c19, c20, c21, TRY_CAST(NULLIF(c22, '') AS DOUBLE), c23, c24, TRY_CAST(NULLIF(c25, '') AS INTEGER), c26, c27, TRY_CAST(NULLIF(c28, '') AS DOUBLE), c29, c30, c31, c32, TRY_CAST(NULLIF(c33, '') AS DOUBLE), TRY_CAST(NULLIF(c34, '') AS INTEGER), c35, c36, c37, c38, c39, TRY_CAST(NULLIF(c40, '') AS INTEGER), c41, c42, c43, TRY_CAST(NULLIF(c44, '') AS INTEGER), c45, c46, c47, c48, TRY_CAST(NULLIF(c49, '') AS INTEGER), TRY_CAST(NULLIF(c50, '') AS INTEGER), TRY_CAST(NULLIF(c51, '') AS INTEGER), TRY_CAST(NULLIF(c52, '') AS INTEGER), TRY_CAST(NULLIF(c53, '') AS INTEGER) FROM read_csv('compas_test.csv', delim=',', header=true, nullstr='', quote='\"', escape='\"', columns={'c0': 'VARCHAR', 'c1': 'VARCHAR', 'c2': 'VARCHAR', 'c3': 'VARCHAR', 'c4': 'VARCHAR', 'c5': 'VARCHAR', 'c6': 'VARCHAR', 'c7': 'VARCHAR', 'c8': 'VARCHAR', 'c9': 'VARCHAR', 'c10': 'VARCHAR', 'c11': 'VARCHAR', 'c12': 'VARCHAR', 'c13': 'VARCHAR', 'c14': 'VARCHAR', 'c15': 'VARCHAR', 'c16': 'VARCHAR', 'c17': 'VARCHAR', 'c18': 'VARCHAR', 'c19': 'VARCHAR', 'c20': 'VARCHAR', 'c21': 'VARCHAR', 'c22': 'VARCHAR', 'c23': 'VARCHAR', 'c24': 'VARCHAR', 'c25': 'VARCHAR', 'c26': 'VARCHAR', 'c27': 'VARCHAR', 'c28': 'VARCHAR', 'c29': 'VARCHAR', 'c30': 'VARCHAR', 'c31': 'VARCHAR', 'c32': 'VARCHAR', 'c33': 'VARCHAR', 'c34': 'VARCHAR', 'c35': 'VARCHAR', 'c36': 'VARCHAR', 'c37': 'VARCHAR', 'c38': 'VARCHAR', 'c39': 'VARCHAR', 'c40': 'VARCHAR', 'c41': 'VARCHAR', 'c42': 'VARCHAR', 'c43': 'VARCHAR', 'c44': 'VARCHAR', 'c45': 'VARCHAR', 'c46': 'VARCHAR', 'c47': 'VARCHAR', 'c48': 'VARCHAR', 'c49': 'VARCHAR', 'c50': 'VARCHAR', 'c51': 'VARCHAR', 'c52': 'VARCHAR', 'c53': 'VARCHAR'}, auto_detect=false) src, range({SCALE}) rep(r)"
+  }
+ ],
+ "statements": [
+  {
+   "view": "compas_train_1_mlinid0_ctid",
+   "op_id": 0,
+   "sql": "CREATE VIEW compas_train_1_mlinid0_ctid AS (\n\tSELECT *, ctid AS compas_train_1_mlinid0_ctid\n\tFROM compas_train_1_mlinid0\n)"
+  },
+  {
+   "view": "compas_test_2_mlinid1_ctid",
+   "op_id": 1,
+   "sql": "CREATE VIEW compas_test_2_mlinid1_ctid AS (\n\tSELECT *, ctid AS compas_test_2_mlinid1_ctid\n\tFROM compas_test_2_mlinid1\n)"
+  },
+  {
+   "view": "block_mlinid2_3",
+   "op_id": 2,
+   "sql": "CREATE VIEW block_mlinid2_3 AS (\n\tSELECT \"sex\", \"dob\", \"age\", \"c_charge_degree\", \"race\", \"score_text\", \"priors_count\", \"days_b_screening_arrest\", \"decile_score\", \"is_recid\", \"two_year_recid\", \"c_jail_in\", \"c_jail_out\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM compas_train_1_mlinid0_ctid\n)"
+  },
+  {
+   "view": "block_mlinid3_4",
+   "op_id": 3,
+   "sql": "CREATE VIEW block_mlinid3_4 AS (\n\tSELECT \"sex\", \"dob\", \"age\", \"c_charge_degree\", \"race\", \"score_text\", \"priors_count\", \"days_b_screening_arrest\", \"decile_score\", \"is_recid\", \"two_year_recid\", \"c_jail_in\", \"c_jail_out\", compas_test_2_mlinid1_ctid, index_mlinspect\n\tFROM compas_test_2_mlinid1_ctid\n)"
+  },
+  {
+   "view": "block_mlinid4_5",
+   "op_id": 4,
+   "sql": "CREATE VIEW block_mlinid4_5 AS (\n\tSELECT \"days_b_screening_arrest\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid2_3\n)"
+  },
+  {
+   "view": "block_mlinid5_7",
+   "op_id": 5,
+   "sql": "CREATE VIEW block_mlinid5_7 AS (\n\tSELECT \"days_b_screening_arrest\" <= 30 AS op_6, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid2_3\n)"
+  },
+  {
+   "view": "block_mlinid6_8",
+   "op_id": 6,
+   "sql": "CREATE VIEW block_mlinid6_8 AS (\n\tSELECT \"days_b_screening_arrest\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid2_3\n)"
+  },
+  {
+   "view": "block_mlinid7_10",
+   "op_id": 7,
+   "sql": "CREATE VIEW block_mlinid7_10 AS (\n\tSELECT \"days_b_screening_arrest\" >= -30 AS op_9, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid2_3\n)"
+  },
+  {
+   "view": "block_mlinid8_12",
+   "op_id": 8,
+   "sql": "CREATE VIEW block_mlinid8_12 AS (\n\tSELECT (\"days_b_screening_arrest\" <= 30 AND \"days_b_screening_arrest\" >= -30) AS op_11, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid2_3\n)"
+  },
+  {
+   "view": "block_mlinid9_13",
+   "op_id": 9,
+   "sql": "CREATE VIEW block_mlinid9_13 AS (\n\tSELECT * \n\tFROM block_mlinid2_3 \n\tWHERE \"days_b_screening_arrest\" <= 30 AND \"days_b_screening_arrest\" >= -30\n)"
+  },
+  {
+   "view": "block_mlinid10_14",
+   "op_id": 10,
+   "sql": "CREATE VIEW block_mlinid10_14 AS (\n\tSELECT \"is_recid\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid9_13\n)"
+  },
+  {
+   "view": "block_mlinid11_16",
+   "op_id": 11,
+   "sql": "CREATE VIEW block_mlinid11_16 AS (\n\tSELECT \"is_recid\" != -1 AS op_15, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid9_13\n)"
+  },
+  {
+   "view": "block_mlinid12_17",
+   "op_id": 12,
+   "sql": "CREATE VIEW block_mlinid12_17 AS (\n\tSELECT * \n\tFROM block_mlinid9_13 \n\tWHERE \"is_recid\" != -1\n)"
+  },
+  {
+   "view": "block_mlinid13_18",
+   "op_id": 13,
+   "sql": "CREATE VIEW block_mlinid13_18 AS (\n\tSELECT \"c_charge_degree\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid12_17\n)"
+  },
+  {
+   "view": "block_mlinid14_20",
+   "op_id": 14,
+   "sql": "CREATE VIEW block_mlinid14_20 AS (\n\tSELECT \"c_charge_degree\" != 'O' AS op_19, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid12_17\n)"
+  },
+  {
+   "view": "block_mlinid15_21",
+   "op_id": 15,
+   "sql": "CREATE VIEW block_mlinid15_21 AS (\n\tSELECT * \n\tFROM block_mlinid12_17 \n\tWHERE \"c_charge_degree\" != 'O'\n)"
+  },
+  {
+   "view": "block_mlinid16_22",
+   "op_id": 16,
+   "sql": "CREATE VIEW block_mlinid16_22 AS (\n\tSELECT \"score_text\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid15_21\n)"
+  },
+  {
+   "view": "block_mlinid17_24",
+   "op_id": 17,
+   "sql": "CREATE VIEW block_mlinid17_24 AS (\n\tSELECT \"score_text\" != 'N/A' AS op_23, index_mlinspect, compas_train_1_mlinid0_ctid\n\tFROM block_mlinid15_21\n)"
+  },
+  {
+   "view": "block_mlinid18_25",
+   "op_id": 18,
+   "sql": "CREATE VIEW block_mlinid18_25 AS (\n\tSELECT * \n\tFROM block_mlinid15_21 \n\tWHERE \"score_text\" != 'N/A'\n)"
+  },
+  {
+   "view": "block_mlinid19_26",
+   "op_id": 19,
+   "sql": "CREATE VIEW block_mlinid19_26 AS (\n\tSELECT compas_train_1_mlinid0_ctid, index_mlinspect, \"days_b_screening_arrest\", \"priors_count\", \"age\", \"two_year_recid\", \"decile_score\", \"is_recid\", REGEXP_REPLACE(\"sex\",'^Medium$','Low') AS \"sex\", REGEXP_REPLACE(\"dob\",'^Medium$','Low') AS \"dob\", REGEXP_REPLACE(\"c_charge_degree\",'^Medium$','Low') AS \"c_charge_degree\", REGEXP_REPLACE(\"race\",'^Medium$','Low') AS \"race\", REGEXP_REPLACE(\"score_text\",'^Medium$','Low') AS \"score_text\", REGEXP_REPLACE(\"c_jail_in\",'^Medium$','Low') AS \"c_jail_in\", REGEXP_REPLACE(\"c_jail_out\",'^Medium$','Low') AS \"c_jail_out\"\n\tFROM block_mlinid18_25\n)"
+  },
+  {
+   "view": "block_mlinid20_27",
+   "op_id": 20,
+   "sql": "CREATE VIEW block_mlinid20_27 AS (\n\tSELECT compas_test_2_mlinid1_ctid, index_mlinspect, \"days_b_screening_arrest\", \"priors_count\", \"age\", \"two_year_recid\", \"decile_score\", \"is_recid\", REGEXP_REPLACE(\"sex\",'^Medium$','Low') AS \"sex\", REGEXP_REPLACE(\"dob\",'^Medium$','Low') AS \"dob\", REGEXP_REPLACE(\"c_charge_degree\",'^Medium$','Low') AS \"c_charge_degree\", REGEXP_REPLACE(\"race\",'^Medium$','Low') AS \"race\", REGEXP_REPLACE(\"score_text\",'^Medium$','Low') AS \"score_text\", REGEXP_REPLACE(\"c_jail_in\",'^Medium$','Low') AS \"c_jail_in\", REGEXP_REPLACE(\"c_jail_out\",'^Medium$','Low') AS \"c_jail_out\"\n\tFROM block_mlinid3_4\n)"
+  },
+  {
+   "view": "block_mlinid21_28",
+   "op_id": 21,
+   "sql": "CREATE VIEW block_mlinid21_28 AS (\n\tSELECT \"score_text\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid19_26\n)"
+  },
+  {
+   "view": "block_binarize_mlinid23_29",
+   "op_id": 23,
+   "sql": "CREATE VIEW block_binarize_mlinid23_29 AS (\n\tSELECT (CASE\n\t\t\tWHEN (\"score_text\" = 'High') THEN 0\n\t\t\tWHEN (\"score_text\" = 'Low') THEN 1\n\t\tEND) AS \"score_text\",\n\t\"sex\", \"dob\", \"age\", \"c_charge_degree\", \"race\", \"priors_count\", \"days_b_screening_arrest\", \"decile_score\", \"is_recid\", \"two_year_recid\", \"c_jail_in\", \"c_jail_out\", compas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_mlinid19_26\n)"
+  },
+  {
+   "view": "block_mlinid24_30",
+   "op_id": 24,
+   "sql": "CREATE VIEW block_mlinid24_30 AS (\n\tSELECT \"score_text\", compas_test_2_mlinid1_ctid, index_mlinspect\n\tFROM block_mlinid20_27\n)"
+  },
+  {
+   "view": "block_binarize_mlinid26_31",
+   "op_id": 26,
+   "sql": "CREATE VIEW block_binarize_mlinid26_31 AS (\n\tSELECT (CASE\n\t\t\tWHEN (\"score_text\" = 'High') THEN 0\n\t\t\tWHEN (\"score_text\" = 'Low') THEN 1\n\t\tEND) AS \"score_text\",\n\t\"sex\", \"dob\", \"age\", \"c_charge_degree\", \"race\", \"priors_count\", \"days_b_screening_arrest\", \"decile_score\", \"is_recid\", \"two_year_recid\", \"c_jail_in\", \"c_jail_out\", compas_test_2_mlinid1_ctid, index_mlinspect\n\tFROM block_mlinid20_27\n)"
+  },
+  {
+   "view": "block_impute_fit_32_most_frequent_33",
+   "op_id": null,
+   "sql": "CREATE VIEW block_impute_fit_32_most_frequent_33 AS (\n\tWITH counts_help AS (\n\t\tSELECT \"is_recid\", COUNT(*) AS count\n\t\tFROM block_mlinid19_26 \n\t\tGROUP BY \"is_recid\"\n\t)\n\tSELECT \"is_recid\" AS most_frequent \n\tFROM counts_help\n\tWHERE counts_help.count = (SELECT MAX(count) FROM counts_help)\n\tLIMIT 1\n)"
+  },
+  {
+   "view": "block_impute_mlinid28_34",
+   "op_id": 28,
+   "sql": "CREATE VIEW block_impute_mlinid28_34 AS (\n\tSELECT \n\t\t\"age\",\n\t\tCOALESCE(\"is_recid\", (SELECT * FROM block_impute_fit_32_most_frequent_33)) AS \"is_recid\",\n\t\tcompas_train_1_mlinid0_ctid, index_mlinspect \n\tFROM block_mlinid19_26\n)"
+  },
+  {
+   "view": "block_one_hot_fit_35_36",
+   "op_id": null,
+   "sql": "CREATE VIEW block_one_hot_fit_35_36 AS (\n\tSELECT \"is_recid\", \n\t(array_fill(0, ARRAY[\"rank\" - 1]) || 1 ) || array_fill(0, ARRAY[ CAST((select COUNT(distinct(\"is_recid\")) FROM block_impute_mlinid28_34) AS int) - (\"rank\")]) AS \"is_recid_one_hot\" \n\t\tFROM (\n\t\tSELECT \"is_recid\", CAST(ROW_NUMBER() OVER() AS int) AS \"rank\" \n\t\tFROM (SELECT distinct(\"is_recid\") FROM block_impute_mlinid28_34) oh\n\t) one_hot_help\n)"
+  },
+  {
+   "view": "block_onehot_mlinid29_37",
+   "op_id": 29,
+   "sql": "CREATE VIEW block_onehot_mlinid29_37 AS (\n\tSELECT \n\t\t\"age\",\n\t\t\"is_recid_one_hot\" AS \"is_recid\",\n\t\tcompas_train_1_mlinid0_ctid, index_mlinspect \n\tFROM block_one_hot_fit_35_36, block_impute_mlinid28_34\n\tWHERE\n\t \tblock_impute_mlinid28_34.\"is_recid\" = block_one_hot_fit_35_36.\"is_recid\"\n)"
+  },
+  {
+   "view": "block_impute_fit_38_mean_39",
+   "op_id": null,
+   "sql": "CREATE VIEW block_impute_fit_38_mean_39 AS (\n\tSELECT (SELECT AVG(\"age\") FROM block_mlinid19_26) AS \"age\"\n)"
+  },
+  {
+   "view": "block_impute_mlinid30_40",
+   "op_id": 30,
+   "sql": "CREATE VIEW block_impute_mlinid30_40 AS (\n\tSELECT \n\t\tCOALESCE(\"age\", (SELECT * FROM block_impute_fit_38_mean_39)) AS \"age\",\n\t\t\"is_recid\",\n\t\tcompas_train_1_mlinid0_ctid, index_mlinspect \n\tFROM block_mlinid19_26\n)"
+  },
+  {
+   "view": "block_kbin_fit_41_min_42",
+   "op_id": null,
+   "sql": "CREATE VIEW block_kbin_fit_41_min_42 AS (\n\tSELECT MIN(\"age\") AS min_val from block_impute_mlinid30_40 \n)"
+  },
+  {
+   "view": "block_kbin_fit_43_step_size_44",
+   "op_id": null,
+   "sql": "CREATE VIEW block_kbin_fit_43_step_size_44 AS (\n\tSELECT ((SELECT MAX(\"age\") FROM block_impute_mlinid30_40) - (SELECT MIN(\"age\") FROM block_impute_mlinid30_40)) / 4 AS step\n)"
+  },
+  {
+   "view": "block_kbin_mlinid31_45",
+   "op_id": 31,
+   "sql": "CREATE VIEW block_kbin_mlinid31_45 AS (\n\tSELECT \n\t(\n\t\tLEAST(3, GREATEST(0, FLOOR((\"age\" - (SELECT min_val FROM block_kbin_fit_41_min_42))/(SELECT step FROM block_kbin_fit_43_step_size_44))))\n\t) AS \"age\",\n\t\t\"is_recid\",\n\t\tcompas_train_1_mlinid0_ctid, index_mlinspect\n\tFROM block_impute_mlinid30_40\n)"
+  },
+  {
+   "view": "block_column_transformer_lvl1_47",
+   "op_id": null,
+   "sql": "CREATE VIEW block_column_transformer_lvl1_47 AS (\n\tWITH lvl0_column_transformer_46 AS (\n\t\tSELECT \n\t\t\tCOALESCE(\"is_recid\", (SELECT * FROM block_impute_fit_32_most_frequent_33)) AS \"is_recid\",\n\t\t\tCOALESCE(\"age\", (SELECT * FROM block_impute_fit_38_mean_39)) AS \"age\",\n\t\t\tcompas_train_1_mlinid0_ctid, index_mlinspect \n\t\tFROM block_mlinid19_26\n\t)\n\tSELECT \n\t\t\"is_recid_one_hot\" AS \"is_recid\",\n\t(\n\t\tLEAST(3, GREATEST(0, FLOOR((\"age\" - (SELECT min_val FROM block_kbin_fit_41_min_42))/(SELECT step FROM block_kbin_fit_43_step_size_44))))\n\t) AS \"age\",\n\t\tcompas_train_1_mlinid0_ctid, index_mlinspect \n\tFROM lvl0_column_transformer_46, block_one_hot_fit_35_36\n\tWHERE\n\t\tlvl0_column_transformer_46.\"is_recid\" = block_one_hot_fit_35_36.\"is_recid\"\n)"
+  },
+  {
+   "view": "block_impute_mlinid49_50",
+   "op_id": 49,
+   "sql": "CREATE VIEW block_impute_mlinid49_50 AS (\n\tSELECT \n\t\t\"age\",\n\t\tCOALESCE(\"is_recid\", (SELECT * FROM block_impute_fit_32_most_frequent_33)) AS \"is_recid\",\n\t\tcompas_test_2_mlinid1_ctid, index_mlinspect \n\tFROM block_mlinid20_27\n)"
+  },
+  {
+   "view": "block_onehot_mlinid51_52",
+   "op_id": 51,
+   "sql": "CREATE VIEW block_onehot_mlinid51_52 AS (\n\tSELECT \n\t\t\"age\",\n\t\t\"is_recid_one_hot\" AS \"is_recid\",\n\t\tcompas_test_2_mlinid1_ctid, index_mlinspect \n\tFROM block_one_hot_fit_35_36, block_impute_mlinid49_50\n\tWHERE\n\t \tblock_impute_mlinid49_50.\"is_recid\" = block_one_hot_fit_35_36.\"is_recid\"\n)"
+  },
+  {
+   "view": "block_impute_mlinid53_54",
+   "op_id": 53,
+   "sql": "CREATE VIEW block_impute_mlinid53_54 AS (\n\tSELECT \n\t\tCOALESCE(\"age\", (SELECT * FROM block_impute_fit_38_mean_39)) AS \"age\",\n\t\t\"is_recid\",\n\t\tcompas_test_2_mlinid1_ctid, index_mlinspect \n\tFROM block_mlinid20_27\n)"
+  },
+  {
+   "view": "block_kbin_mlinid55_56",
+   "op_id": 55,
+   "sql": "CREATE VIEW block_kbin_mlinid55_56 AS (\n\tSELECT \n\t(\n\t\tLEAST(3, GREATEST(0, FLOOR((\"age\" - (SELECT min_val FROM block_kbin_fit_41_min_42))/(SELECT step FROM block_kbin_fit_43_step_size_44))))\n\t) AS \"age\",\n\t\t\"is_recid\",\n\t\tcompas_test_2_mlinid1_ctid, index_mlinspect\n\tFROM block_impute_mlinid53_54\n)"
+  },
+  {
+   "view": "block_column_transformer_lvl1_58",
+   "op_id": null,
+   "sql": "CREATE VIEW block_column_transformer_lvl1_58 AS (\n\tWITH lvl0_column_transformer_57 AS (\n\t\tSELECT \n\t\t\tCOALESCE(\"is_recid\", (SELECT * FROM block_impute_fit_32_most_frequent_33)) AS \"is_recid\",\n\t\t\tCOALESCE(\"age\", (SELECT * FROM block_impute_fit_38_mean_39)) AS \"age\",\n\t\t\tcompas_test_2_mlinid1_ctid, index_mlinspect \n\t\tFROM block_mlinid20_27\n\t)\n\tSELECT \n\t\t\"is_recid_one_hot\" AS \"is_recid\",\n\t(\n\t\tLEAST(3, GREATEST(0, FLOOR((\"age\" - (SELECT min_val FROM block_kbin_fit_41_min_42))/(SELECT step FROM block_kbin_fit_43_step_size_44))))\n\t) AS \"age\",\n\t\tcompas_test_2_mlinid1_ctid, index_mlinspect \n\tFROM lvl0_column_transformer_57, block_one_hot_fit_35_36\n\tWHERE\n\t\tlvl0_column_transformer_57.\"is_recid\" = block_one_hot_fit_35_36.\"is_recid\"\n)"
+  }
+ ],
+ "result_queries": [
+  "SELECT \"is_recid\", \"age\" FROM block_column_transformer_lvl1_47 ORDER BY index_mlinspect",
+  "SELECT \"score_text\" FROM block_binarize_mlinid23_29 ORDER BY index_mlinspect",
+  "SELECT \"is_recid\", \"age\" FROM block_column_transformer_lvl1_58 ORDER BY index_mlinspect",
+  "SELECT \"score_text\" FROM block_binarize_mlinid26_31 ORDER BY index_mlinspect"
+ ],
+ "steps": [
+  {
+   "op_id": 0,
+   "view": "compas_train_1_mlinid0_ctid",
+   "operator": "Data Source",
+   "line": 9,
+   "label": "L9 Data Source: compas_train.csv",
+   "columns": [
+    "Unnamed: 0",
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 1,
+   "view": "compas_test_2_mlinid1_ctid",
+   "operator": "Data Source",
+   "line": 10,
+   "label": "L10 Data Source: compas_test.csv",
+   "columns": [
+    "Unnamed: 0",
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "tracking_cols": [
+    "compas_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 2,
+   "view": "block_mlinid2_3",
+   "operator": "Projection",
+   "line": 12,
+   "label": "L12 Projection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "compas_train_1_mlinid0_ctid"
+  },
+  {
+   "op_id": 3,
+   "view": "block_mlinid3_4",
+   "operator": "Projection",
+   "line": 15,
+   "label": "L15 Projection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "compas_test_2_mlinid1_ctid"
+  },
+  {
+   "op_id": 4,
+   "view": "block_mlinid4_5",
+   "operator": "Projection",
+   "line": 19,
+   "label": "L19 Projection: to ['days_b_screening_arrest']",
+   "columns": [
+    "days_b_screening_arrest"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid2_3"
+  },
+  {
+   "op_id": 6,
+   "view": "block_mlinid6_8",
+   "operator": "Projection",
+   "line": 19,
+   "label": "L19 Projection: to ['days_b_screening_arrest']",
+   "columns": [
+    "days_b_screening_arrest"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid2_3"
+  },
+  {
+   "op_id": 9,
+   "view": "block_mlinid9_13",
+   "operator": "Selection",
+   "line": 19,
+   "label": "L19 Selection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 10,
+   "view": "block_mlinid10_14",
+   "operator": "Projection",
+   "line": 20,
+   "label": "L20 Projection: to ['is_recid']",
+   "columns": [
+    "is_recid"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid9_13"
+  },
+  {
+   "op_id": 12,
+   "view": "block_mlinid12_17",
+   "operator": "Selection",
+   "line": 20,
+   "label": "L20 Selection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 13,
+   "view": "block_mlinid13_18",
+   "operator": "Projection",
+   "line": 21,
+   "label": "L21 Projection: to ['c_charge_degree']",
+   "columns": [
+    "c_charge_degree"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid12_17"
+  },
+  {
+   "op_id": 15,
+   "view": "block_mlinid15_21",
+   "operator": "Selection",
+   "line": 21,
+   "label": "L21 Selection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 16,
+   "view": "block_mlinid16_22",
+   "operator": "Projection",
+   "line": 22,
+   "label": "L22 Projection: to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid15_21"
+  },
+  {
+   "op_id": 18,
+   "view": "block_mlinid18_25",
+   "operator": "Selection",
+   "line": 22,
+   "label": "L22 Selection",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 19,
+   "view": "block_mlinid19_26",
+   "operator": "Projection (Modify)",
+   "line": 24,
+   "label": "L24 Projection (Modify): Replace 'Medium' with 'Low'",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 20,
+   "view": "block_mlinid20_27",
+   "operator": "Projection (Modify)",
+   "line": 25,
+   "label": "L25 Projection (Modify): Replace 'Medium' with 'Low'",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "tracking_cols": [
+    "compas_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 21,
+   "view": "block_mlinid21_28",
+   "operator": "Projection",
+   "line": 27,
+   "label": "L27 Projection: to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid19_26"
+  },
+  {
+   "op_id": 23,
+   "view": "block_binarize_mlinid23_29",
+   "operator": "Projection (Modify)",
+   "line": 27,
+   "label": "L27 Projection (Modify)",
+   "columns": [
+    "score_text"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_binarize_mlinid23_29"
+  },
+  {
+   "op_id": 24,
+   "view": "block_mlinid24_30",
+   "operator": "Projection",
+   "line": 28,
+   "label": "L28 Projection: to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "tracking_cols": [
+    "compas_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_mlinid20_27"
+  },
+  {
+   "op_id": 28,
+   "view": "block_impute_mlinid28_34",
+   "operator": "Transformer",
+   "line": 30,
+   "label": "L30 Transformer: Simple Imputer",
+   "columns": [
+    "age",
+    "is_recid"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 29,
+   "view": "block_onehot_mlinid29_37",
+   "operator": "Transformer",
+   "line": 31,
+   "label": "L31 Transformer: One-Hot Encoder",
+   "columns": [
+    "age",
+    "is_recid"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": true,
+   "reuse_view": null
+  },
+  {
+   "op_id": 30,
+   "view": "block_impute_mlinid30_40",
+   "operator": "Transformer",
+   "line": 32,
+   "label": "L32 Transformer: Simple Imputer",
+   "columns": [
+    "age",
+    "is_recid"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 34,
+   "view": "block_column_transformer_lvl1_47",
+   "operator": "Train Data",
+   "line": 42,
+   "label": "L42 Train Data: Train Data",
+   "columns": [
+    "is_recid",
+    "age"
+   ],
+   "tracking_cols": [
+    "compas_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_column_transformer_lvl1_47"
+  }
+ ],
+ "dag": [
+  {
+   "op_id": 0,
+   "operator": "Data Source",
+   "function": "pandas.io.parsers.read_csv",
+   "line": 9,
+   "code_ref": [
+    9,
+    13,
+    9,
+    71
+   ],
+   "source_code": "pd.read_csv(\"compas_train.csv\", na_values='', index_col=0)",
+   "description": "compas_train.csv",
+   "columns": [
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "parents": []
+  },
+  {
+   "op_id": 1,
+   "operator": "Data Source",
+   "function": "pandas.io.parsers.read_csv",
+   "line": 10,
+   "code_ref": [
+    10,
+    12,
+    10,
+    69
+   ],
+   "source_code": "pd.read_csv(\"compas_test.csv\", na_values='', index_col=0)",
+   "description": "compas_test.csv",
+   "columns": [
+    "id",
+    "name",
+    "first",
+    "last",
+    "compas_screening_date",
+    "sex",
+    "dob",
+    "age",
+    "age_cat",
+    "race",
+    "juv_fel_count",
+    "decile_score",
+    "juv_misd_count",
+    "juv_other_count",
+    "priors_count",
+    "days_b_screening_arrest",
+    "c_jail_in",
+    "c_jail_out",
+    "c_case_number",
+    "c_offense_date",
+    "c_arrest_date",
+    "c_days_from_compas",
+    "c_charge_degree",
+    "c_charge_desc",
+    "is_recid",
+    "r_case_number",
+    "r_charge_degree",
+    "r_days_from_arrest",
+    "r_offense_date",
+    "r_charge_desc",
+    "r_jail_in",
+    "r_jail_out",
+    "violent_recid",
+    "is_violent_recid",
+    "vr_case_number",
+    "vr_charge_degree",
+    "vr_offense_date",
+    "vr_charge_desc",
+    "type_of_assessment",
+    "decile_score.1",
+    "score_text",
+    "screening_date",
+    "v_type_of_assessment",
+    "v_decile_score",
+    "v_score_text",
+    "v_screening_date",
+    "in_custody",
+    "out_custody",
+    "priors_count.1",
+    "start",
+    "end",
+    "event",
+    "two_year_recid"
+   ],
+   "parents": []
+  },
+  {
+   "op_id": 2,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 12,
+   "code_ref": [
+    12,
+    13,
+    14,
+    78
+   ],
+   "source_code": "train_data[\n    ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest',\n     'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']]",
+   "description": "to ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest', 'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    0
+   ]
+  },
+  {
+   "op_id": 3,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 15,
+   "code_ref": [
+    15,
+    12,
+    17,
+    78
+   ],
+   "source_code": "test_data[\n    ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest',\n     'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']]",
+   "description": "to ['sex', 'dob', 'age', 'c_charge_degree', 'race', 'score_text', 'priors_count', 'days_b_screening_arrest', 'decile_score', 'is_recid', 'two_year_recid', 'c_jail_in', 'c_jail_out']",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    1
+   ]
+  },
+  {
+   "op_id": 4,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 19,
+   "code_ref": [
+    19,
+    25,
+    19,
+    62
+   ],
+   "source_code": "train_data['days_b_screening_arrest']",
+   "description": "to ['days_b_screening_arrest']",
+   "columns": [
+    "days_b_screening_arrest"
+   ],
+   "parents": [
+    2
+   ]
+  },
+  {
+   "op_id": 6,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 19,
+   "code_ref": [
+    19,
+    73,
+    19,
+    110
+   ],
+   "source_code": "train_data['days_b_screening_arrest']",
+   "description": "to ['days_b_screening_arrest']",
+   "columns": [
+    "days_b_screening_arrest"
+   ],
+   "parents": [
+    2
+   ]
+  },
+  {
+   "op_id": 9,
+   "operator": "Selection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 19,
+   "code_ref": [
+    19,
+    13,
+    19,
+    119
+   ],
+   "source_code": "train_data[(train_data['days_b_screening_arrest'] <= 30) & (train_data['days_b_screening_arrest'] >= -30)]",
+   "description": "Select by Series: train_data[(train_data['days_b_screening_arrest'] <= 30) & (train_data['days_b_screening_arrest'] >= -30)]",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    2
+   ]
+  },
+  {
+   "op_id": 10,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 20,
+   "code_ref": [
+    20,
+    24,
+    20,
+    46
+   ],
+   "source_code": "train_data['is_recid']",
+   "description": "to ['is_recid']",
+   "columns": [
+    "is_recid"
+   ],
+   "parents": [
+    9
+   ]
+  },
+  {
+   "op_id": 12,
+   "operator": "Selection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 20,
+   "code_ref": [
+    20,
+    13,
+    20,
+    53
+   ],
+   "source_code": "train_data[train_data['is_recid'] != -1]",
+   "description": "Select by Series: train_data[train_data['is_recid'] != -1]",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    9
+   ]
+  },
+  {
+   "op_id": 13,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 21,
+   "code_ref": [
+    21,
+    24,
+    21,
+    53
+   ],
+   "source_code": "train_data['c_charge_degree']",
+   "description": "to ['c_charge_degree']",
+   "columns": [
+    "c_charge_degree"
+   ],
+   "parents": [
+    12
+   ]
+  },
+  {
+   "op_id": 15,
+   "operator": "Selection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 21,
+   "code_ref": [
+    21,
+    13,
+    21,
+    61
+   ],
+   "source_code": "train_data[train_data['c_charge_degree'] != \"O\"]",
+   "description": "Select by Series: train_data[train_data['c_charge_degree'] != \"O\"]",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    12
+   ]
+  },
+  {
+   "op_id": 16,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 22,
+   "code_ref": [
+    22,
+    24,
+    22,
+    48
+   ],
+   "source_code": "train_data['score_text']",
+   "description": "to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "parents": [
+    15
+   ]
+  },
+  {
+   "op_id": 18,
+   "operator": "Selection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 22,
+   "code_ref": [
+    22,
+    13,
+    22,
+    58
+   ],
+   "source_code": "train_data[train_data['score_text'] != 'N/A']",
+   "description": "Select by Series: train_data[train_data['score_text'] != 'N/A']",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    15
+   ]
+  },
+  {
+   "op_id": 19,
+   "operator": "Projection (Modify)",
+   "function": "pandas.core.frame.replace",
+   "line": 24,
+   "code_ref": [
+    24,
+    13,
+    24,
+    48
+   ],
+   "source_code": "train_data.replace('Medium', \"Low\")",
+   "description": "Replace 'Medium' with 'Low'",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    18
+   ]
+  },
+  {
+   "op_id": 20,
+   "operator": "Projection (Modify)",
+   "function": "pandas.core.frame.replace",
+   "line": 25,
+   "code_ref": [
+    25,
+    12,
+    25,
+    46
+   ],
+   "source_code": "test_data.replace('Medium', \"Low\")",
+   "description": "Replace 'Medium' with 'Low'",
+   "columns": [
+    "sex",
+    "dob",
+    "age",
+    "c_charge_degree",
+    "race",
+    "score_text",
+    "priors_count",
+    "days_b_screening_arrest",
+    "decile_score",
+    "is_recid",
+    "two_year_recid",
+    "c_jail_in",
+    "c_jail_out"
+   ],
+   "parents": [
+    3
+   ]
+  },
+  {
+   "op_id": 21,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 27,
+   "code_ref": [
+    27,
+    30,
+    27,
+    54
+   ],
+   "source_code": "train_data['score_text']",
+   "description": "to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "parents": [
+    19
+   ]
+  },
+  {
+   "op_id": 23,
+   "operator": "Projection (Modify)",
+   "function": "sklearn.preprocessing._label.label_binarize",
+   "line": 27,
+   "code_ref": [
+    27,
+    15,
+    27,
+    80
+   ],
+   "source_code": "label_binarize(train_data['score_text'], classes=['High', 'Low'])",
+   "description": "label_binarize, classes: [\"'High'\", \"'Low'\"]",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    21
+   ]
+  },
+  {
+   "op_id": 24,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 28,
+   "code_ref": [
+    28,
+    29,
+    28,
+    52
+   ],
+   "source_code": "test_data['score_text']",
+   "description": "to ['score_text']",
+   "columns": [
+    "score_text"
+   ],
+   "parents": [
+    20
+   ]
+  },
+  {
+   "op_id": 26,
+   "operator": "Projection (Modify)",
+   "function": "sklearn.preprocessing._label.label_binarize",
+   "line": 28,
+   "code_ref": [
+    28,
+    14,
+    28,
+    78
+   ],
+   "source_code": "label_binarize(test_data['score_text'], classes=['High', 'Low'])",
+   "description": "label_binarize, classes: [\"'High'\", \"'Low'\"]",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    24
+   ]
+  },
+  {
+   "op_id": 28,
+   "operator": "Transformer",
+   "function": "sklearn.impute._base.SimpleImputer",
+   "line": 30,
+   "code_ref": [
+    30,
+    44,
+    30,
+    83
+   ],
+   "source_code": "SimpleImputer(strategy='most_frequent')",
+   "description": "Simple Imputer",
+   "columns": [
+    "is_recid"
+   ],
+   "parents": [
+    19
+   ]
+  },
+  {
+   "op_id": 29,
+   "operator": "Transformer",
+   "function": "sklearn.preprocessing._encoders.OneHotEncoder",
+   "line": 31,
+   "code_ref": [
+    31,
+    42,
+    31,
+    80
+   ],
+   "source_code": "OneHotEncoder(handle_unknown='ignore')",
+   "description": "One-Hot Encoder",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    19
+   ]
+  },
+  {
+   "op_id": 30,
+   "operator": "Transformer",
+   "function": "sklearn.impute._base.SimpleImputer",
+   "line": 32,
+   "code_ref": [
+    32,
+    41,
+    32,
+    71
+   ],
+   "source_code": "SimpleImputer(strategy='mean')",
+   "description": "Simple Imputer",
+   "columns": [
+    "age"
+   ],
+   "parents": [
+    19
+   ]
+  },
+  {
+   "op_id": 32,
+   "operator": "Transformer",
+   "function": "sklearn.preprocessing._discretization.KBinsDiscretizer",
+   "line": 33,
+   "code_ref": [
+    33,
+    44,
+    33,
+    108
+   ],
+   "source_code": "KBinsDiscretizer(n_bins=4, encode='ordinal', strategy='uniform')",
+   "description": "K-Bins Discretizer",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    19
+   ]
+  },
+  {
+   "op_id": 33,
+   "operator": "Concatenation",
+   "function": "sklearn.compose._column_transformer.ColumnTransformer",
+   "line": 35,
+   "code_ref": [
+    35,
+    13,
+    38,
+    2
+   ],
+   "source_code": "ColumnTransformer(transformers=[\n    ('impute1_and_onehot', impute1_and_onehot, ['is_recid']),\n    ('impute2_and_bin', impute2_and_bin, ['age'])\n])",
+   "description": null,
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    29,
+    32
+   ]
+  },
+  {
+   "op_id": 34,
+   "operator": "Train Data",
+   "function": "sklearn.linear_model._logistic.LogisticRegression",
+   "line": 42,
+   "code_ref": [
+    42,
+    19,
+    42,
+    39
+   ],
+   "source_code": "LogisticRegression()",
+   "description": "Train Data",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    33
+   ]
+  },
+  {
+   "op_id": 35,
+   "operator": "Train Labels",
+   "function": "sklearn.linear_model._logistic.LogisticRegression",
+   "line": 42,
+   "code_ref": [
+    42,
+    19,
+    42,
+    39
+   ],
+   "source_code": "LogisticRegression()",
+   "description": "Train Labels",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    23
+   ]
+  },
+  {
+   "op_id": 36,
+   "operator": "Estimator",
+   "function": "sklearn.linear_model._logistic.LogisticRegression",
+   "line": 42,
+   "code_ref": [
+    42,
+    19,
+    42,
+    39
+   ],
+   "source_code": "LogisticRegression()",
+   "description": "Logistic Regression",
+   "columns": [],
+   "parents": [
+    34,
+    35
+   ]
+  }
+ ],
+ "train_path": [
+  0,
+  2,
+  9,
+  12,
+  15,
+  18,
+  19,
+  29,
+  32,
+  33,
+  34
+ ],
+ "transpile_ms": 1895.5845832824707,
+ "created": "2026-12-07T20:15:56",
+ "reference": [
+  {
+   "line": 19,
+   "operator": "Selection",
+   "column": "race",
+   "min_relative_ratio_change": -0.33167874516032964,
+   "acceptable": false
+  },
+  {
+   "line": 19,
+   "operator": "Selection",
+   "column": "sex",
+   "min_relative_ratio_change": -0.00526926631466584,
+   "acceptable": true
+  },
+  {
+   "line": 20,
+   "operator": "Selection",
+   "column": "race",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  },
+  {
+   "line": 20,
+   "operator": "Selection",
+   "column": "sex",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  },
+  {
+   "line": 21,
+   "operator": "Selection",
+   "column": "race",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  },
+  {
+   "line": 21,
+   "operator": "Selection",
+   "column": "sex",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  },
+  {
+   "line": 22,
+   "operator": "Selection",
+   "column": "race",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  },
+  {
+   "line": 22,
+   "operator": "Selection",
+   "column": "sex",
+   "min_relative_ratio_change": 0.0,
+   "acceptable": true
+  }
+ ],
+ "measurements": {
+  "machine": "Linux x86_64, 4 cores, Python 3.8.20",
+  "date": "2026-12-07T20:15:58",
+  "sensitive": [
+   "race",
+   "sex"
+  ],
+  "engines": {
+   "pandas": {
+    "view": {
+     "1": {
+      "pipeline": 195.14,
+      "inspection": 1719.06
+     },
+     "10": {
+      "pipeline": 714.62,
+      "inspection": 8101.11
+     },
+     "100": {
+      "pipeline": 5674.34,
+      "inspection": 53111.35
+     }
+    },
+    "materialized": {
+     "1": {
+      "pipeline": 195.14,
+      "inspection": 1719.06
+     },
+     "10": {
+      "pipeline": 714.62,
+      "inspection": 8101.11
+     },
+     "100": {
+      "pipeline": 5674.34,
+      "inspection": 53111.35
+     }
+    }
+   },
+   "duckdb": {
+    "view": {
+     "1": {
+      "load": 151.75,
+      "pipeline": 191.41,
+      "inspection": 72.39
+     },
+     "10": {
+      "load": 308.46,
+      "pipeline": 223.22,
+      "inspection": 146.99
+     },
+     "100": {
+      "load": 1244.52,
+      "pipeline": 811.59,
+      "inspection": 359.59
+     }
+    },
+    "materialized": {
+     "1": {
+      "load": 148.31,
+      "pipeline": 134.72,
+      "inspection": 41.96
+     },
+     "10": {
+      "load": 279.59,
+      "pipeline": 788.12,
+      "inspection": 78.32
+     },
+     "100": {
+      "load": 1493.75,
+      "pipeline": 1954.88,
+      "inspection": 211.85
+     }
+    }
+   }
+  }
+ }
+}

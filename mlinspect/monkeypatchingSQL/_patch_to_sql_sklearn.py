@@ -1066,16 +1066,23 @@ class SklearnModelSelectionPatching:
             if len(args) != 1:
                 raise NotImplementedError
 
-            index_mlinspect = ""
-            if singleton.dbms_connector.add_mlinspect_serial:
-                index_mlinspect = f"ORDER BY {singleton.dbms_connector.index_col_name} ASC"
-
             name, ti = singleton.mapping.get_name_and_ti(target_obj)
 
-            # Random reordering for split:
+            # Pseudo-random, but deterministic reordering for the split: the rows are ordered by a hash of their
+            # lineage (tracking) columns. In contrast to "ORDER BY RANDOM()" this yields the same split for the train
+            # and the test view (views are re-evaluated for every query!) and for every inspection query. Ordering
+            # by "index_mlinspect" instead would not shuffle at all and can introduce a bias (e.g. after a join).
+            # (sorted: tracking_cols can be a set, its order must not change the split between runs)
+            hash_cols = sorted(c for c in ti.tracking_cols if c != singleton.dbms_connector.index_col_name) or \
+                        sorted(ti.tracking_cols)
+            if hash_cols:
+                hash_input = ", ".join(f"CAST({c} AS VARCHAR)" for c in hash_cols)
+                order_by = f"ORDER BY md5(CONCAT_WS('_', {hash_input}))"
+            else:
+                order_by = "ORDER BY RANDOM()"
             row_num_addition = f"WITH row_num_mlinspect_split AS(\n" \
-                               f"\tSELECT *, (ROW_NUMBER() OVER({index_mlinspect})) AS row_number_mlinspect\n" \
-                               f"\tFROM (SELECT * FROM {name} ORDER BY RANDOM()) {name}\n" \
+                               f"\tSELECT *, (ROW_NUMBER() OVER({order_by})) AS row_number_mlinspect\n" \
+                               f"\tFROM {name}\n" \
                                f")\n"
             sql_code_train = f"{row_num_addition}" \
                              f"SELECT *\n" \

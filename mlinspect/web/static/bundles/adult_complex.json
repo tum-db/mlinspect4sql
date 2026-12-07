@@ -1,0 +1,720 @@
+{
+ "format": "mlinspect-bundle/1",
+ "name": "adult_complex",
+ "title": "Adult (complex)",
+ "description": "Nested scikit-learn pipeline on the adult income data with imputation of missing categorical values, one-hot encoding and standard scaling.",
+ "python": "\"\"\"Predicting the income class of adults (nested pipeline with imputation)\"\"\"\nimport pandas as pd\nimport numpy as np\nfrom sklearn import preprocessing\nfrom sklearn.compose import ColumnTransformer\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.pipeline import Pipeline\nfrom sklearn.preprocessing import OneHotEncoder, StandardScaler\nfrom sklearn.tree import DecisionTreeClassifier\n\ntrain_data = pd.read_csv(\"adult_train.csv\", na_values='', index_col=0)\ntest_data = pd.read_csv(\"adult_test.csv\", na_values='', index_col=0)\n\ntrain_labels = preprocessing.label_binarize(train_data['income-per-year'], classes=['>50K', '<=50K'])\ntest_labels = preprocessing.label_binarize(test_data['income-per-year'], classes=['>50K', '<=50K'])\n\nnested_categorical_feature_transformation = Pipeline([\n    ('impute', SimpleImputer(missing_values=np.nan, strategy='most_frequent')),\n    ('encode', OneHotEncoder(handle_unknown='ignore'))\n])\n\nnested_feature_transformation = ColumnTransformer(transformers=[\n    ('categorical', nested_categorical_feature_transformation, ['education', 'workclass']),\n    ('numeric', StandardScaler(), ['age', 'hours-per-week'])\n])\n\nnested_income_pipeline = Pipeline([\n    ('features', nested_feature_transformation),\n    ('classifier', DecisionTreeClassifier())])\n\nnested_income_pipeline.fit(train_data, train_labels)\nprint(nested_income_pipeline.score(test_data, test_labels))\n",
+ "default_sensitive": [
+  "race",
+  "sex"
+ ],
+ "scale_keys": {},
+ "sources": [
+  {
+   "op_id": 0,
+   "table": "adult_train_1_mlinid0",
+   "view": "adult_train_1_mlinid0_ctid",
+   "tracking_col": "adult_train_1_mlinid0_ctid",
+   "file": "adult_train.csv",
+   "url": "data/adult_complex/adult_train.csv",
+   "columns": [
+    "Unnamed: 0",
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "load_sql": [
+    "CREATE TABLE adult_train_1_mlinid0 (\n\t\"Unnamed: 0\" INT,\n\t\"age\" INT,\n\t\"workclass\" VARCHAR(100),\n\t\"fnlwgt\" INT,\n\t\"education\" VARCHAR(100),\n\t\"education-num\" INT,\n\t\"marital-status\" VARCHAR(100),\n\t\"occupation\" VARCHAR(100),\n\t\"relationship\" VARCHAR(100),\n\t\"race\" VARCHAR(100),\n\t\"sex\" VARCHAR(100),\n\t\"capital-gain\" INT,\n\t\"capital-loss\" INT,\n\t\"hours-per-week\" INT,\n\t\"native-country\" VARCHAR(100),\n\t\"income-per-year\" VARCHAR(100),\n\tindex_mlinspect SERIAL PRIMARY KEY\n)",
+    "COPY adult_train_1_mlinid0(\"Unnamed: 0\", \"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", \"income-per-year\") FROM 'adult_train.csv' WITH (DELIMITER ',', NULL '', FORMAT CSV, HEADER TRUE)"
+   ],
+   "line": 11,
+   "scaled_load_sql": "INSERT INTO adult_train_1_mlinid0 (\"Unnamed: 0\", \"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", \"income-per-year\") SELECT TRY_CAST(NULLIF(c0, '') AS INTEGER), TRY_CAST(NULLIF(c1, '') AS INTEGER), c2, TRY_CAST(NULLIF(c3, '') AS INTEGER), c4, TRY_CAST(NULLIF(c5, '') AS INTEGER), c6, c7, c8, c9, c10, TRY_CAST(NULLIF(c11, '') AS INTEGER), TRY_CAST(NULLIF(c12, '') AS INTEGER), TRY_CAST(NULLIF(c13, '') AS INTEGER), c14, c15 FROM read_csv('adult_train.csv', delim=',', header=true, nullstr='', quote='\"', escape='\"', columns={'c0': 'VARCHAR', 'c1': 'VARCHAR', 'c2': 'VARCHAR', 'c3': 'VARCHAR', 'c4': 'VARCHAR', 'c5': 'VARCHAR', 'c6': 'VARCHAR', 'c7': 'VARCHAR', 'c8': 'VARCHAR', 'c9': 'VARCHAR', 'c10': 'VARCHAR', 'c11': 'VARCHAR', 'c12': 'VARCHAR', 'c13': 'VARCHAR', 'c14': 'VARCHAR', 'c15': 'VARCHAR'}, auto_detect=false) src, range({SCALE}) rep(r)"
+  },
+  {
+   "op_id": 1,
+   "table": "adult_test_2_mlinid1",
+   "view": "adult_test_2_mlinid1_ctid",
+   "tracking_col": "adult_test_2_mlinid1_ctid",
+   "file": "adult_test.csv",
+   "url": "data/adult_complex/adult_test.csv",
+   "columns": [
+    "Unnamed: 0",
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "load_sql": [
+    "CREATE TABLE adult_test_2_mlinid1 (\n\t\"Unnamed: 0\" INT,\n\t\"age\" INT,\n\t\"workclass\" VARCHAR(100),\n\t\"fnlwgt\" INT,\n\t\"education\" VARCHAR(100),\n\t\"education-num\" INT,\n\t\"marital-status\" VARCHAR(100),\n\t\"occupation\" VARCHAR(100),\n\t\"relationship\" VARCHAR(100),\n\t\"race\" VARCHAR(100),\n\t\"sex\" VARCHAR(100),\n\t\"capital-gain\" INT,\n\t\"capital-loss\" INT,\n\t\"hours-per-week\" INT,\n\t\"native-country\" VARCHAR(100),\n\t\"income-per-year\" VARCHAR(100),\n\tindex_mlinspect SERIAL PRIMARY KEY\n)",
+    "COPY adult_test_2_mlinid1(\"Unnamed: 0\", \"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", \"income-per-year\") FROM 'adult_test.csv' WITH (DELIMITER ',', NULL '', FORMAT CSV, HEADER TRUE)"
+   ],
+   "line": 12,
+   "scaled_load_sql": "INSERT INTO adult_test_2_mlinid1 (\"Unnamed: 0\", \"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", \"income-per-year\") SELECT TRY_CAST(NULLIF(c0, '') AS INTEGER), TRY_CAST(NULLIF(c1, '') AS INTEGER), c2, TRY_CAST(NULLIF(c3, '') AS INTEGER), c4, TRY_CAST(NULLIF(c5, '') AS INTEGER), c6, c7, c8, c9, c10, TRY_CAST(NULLIF(c11, '') AS INTEGER), TRY_CAST(NULLIF(c12, '') AS INTEGER), TRY_CAST(NULLIF(c13, '') AS INTEGER), c14, c15 FROM read_csv('adult_test.csv', delim=',', header=true, nullstr='', quote='\"', escape='\"', columns={'c0': 'VARCHAR', 'c1': 'VARCHAR', 'c2': 'VARCHAR', 'c3': 'VARCHAR', 'c4': 'VARCHAR', 'c5': 'VARCHAR', 'c6': 'VARCHAR', 'c7': 'VARCHAR', 'c8': 'VARCHAR', 'c9': 'VARCHAR', 'c10': 'VARCHAR', 'c11': 'VARCHAR', 'c12': 'VARCHAR', 'c13': 'VARCHAR', 'c14': 'VARCHAR', 'c15': 'VARCHAR'}, auto_detect=false) src, range({SCALE}) rep(r)"
+  }
+ ],
+ "statements": [
+  {
+   "view": "adult_train_1_mlinid0_ctid",
+   "op_id": 0,
+   "sql": "CREATE VIEW adult_train_1_mlinid0_ctid AS (\n\tSELECT *, ctid AS adult_train_1_mlinid0_ctid\n\tFROM adult_train_1_mlinid0\n)"
+  },
+  {
+   "view": "adult_test_2_mlinid1_ctid",
+   "op_id": 1,
+   "sql": "CREATE VIEW adult_test_2_mlinid1_ctid AS (\n\tSELECT *, ctid AS adult_test_2_mlinid1_ctid\n\tFROM adult_test_2_mlinid1\n)"
+  },
+  {
+   "view": "block_mlinid2_3",
+   "op_id": 2,
+   "sql": "CREATE VIEW block_mlinid2_3 AS (\n\tSELECT \"income-per-year\", adult_train_1_mlinid0_ctid, index_mlinspect\n\tFROM adult_train_1_mlinid0_ctid\n)"
+  },
+  {
+   "view": "block_binarize_mlinid4_4",
+   "op_id": 4,
+   "sql": "CREATE VIEW block_binarize_mlinid4_4 AS (\n\tSELECT (CASE\n\t\t\tWHEN (\"income-per-year\" = '>50K') THEN 0\n\t\t\tWHEN (\"income-per-year\" = '<=50K') THEN 1\n\t\tEND) AS \"income-per-year\",\n\t\"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", adult_train_1_mlinid0_ctid, index_mlinspect\n\tFROM adult_train_1_mlinid0_ctid\n)"
+  },
+  {
+   "view": "block_mlinid5_5",
+   "op_id": 5,
+   "sql": "CREATE VIEW block_mlinid5_5 AS (\n\tSELECT \"income-per-year\", adult_test_2_mlinid1_ctid, index_mlinspect\n\tFROM adult_test_2_mlinid1_ctid\n)"
+  },
+  {
+   "view": "block_binarize_mlinid7_6",
+   "op_id": 7,
+   "sql": "CREATE VIEW block_binarize_mlinid7_6 AS (\n\tSELECT (CASE\n\t\t\tWHEN (\"income-per-year\" = '>50K') THEN 0\n\t\t\tWHEN (\"income-per-year\" = '<=50K') THEN 1\n\t\tEND) AS \"income-per-year\",\n\t\"age\", \"workclass\", \"fnlwgt\", \"education\", \"education-num\", \"marital-status\", \"occupation\", \"relationship\", \"race\", \"sex\", \"capital-gain\", \"capital-loss\", \"hours-per-week\", \"native-country\", adult_test_2_mlinid1_ctid, index_mlinspect\n\tFROM adult_test_2_mlinid1_ctid\n)"
+  },
+  {
+   "view": "block_impute_fit_7_most_frequent_8",
+   "op_id": null,
+   "sql": "CREATE VIEW block_impute_fit_7_most_frequent_8 AS (\n\tWITH counts_help AS (\n\t\tSELECT \"workclass\", COUNT(*) AS count\n\t\tFROM adult_train_1_mlinid0_ctid \n\t\tGROUP BY \"workclass\"\n\t)\n\tSELECT \"workclass\" AS most_frequent \n\tFROM counts_help\n\tWHERE counts_help.count = (SELECT MAX(count) FROM counts_help)\n\tLIMIT 1\n)"
+  },
+  {
+   "view": "block_impute_fit_9_most_frequent_10",
+   "op_id": null,
+   "sql": "CREATE VIEW block_impute_fit_9_most_frequent_10 AS (\n\tWITH counts_help AS (\n\t\tSELECT \"education\", COUNT(*) AS count\n\t\tFROM adult_train_1_mlinid0_ctid \n\t\tGROUP BY \"education\"\n\t)\n\tSELECT \"education\" AS most_frequent \n\tFROM counts_help\n\tWHERE counts_help.count = (SELECT MAX(count) FROM counts_help)\n\tLIMIT 1\n)"
+  },
+  {
+   "view": "block_impute_mlinid9_11",
+   "op_id": 9,
+   "sql": "CREATE VIEW block_impute_mlinid9_11 AS (\n\tSELECT \n\t\t\"age\",\n\t\tCOALESCE(\"workclass\", (SELECT * FROM block_impute_fit_7_most_frequent_8)) AS \"workclass\",\n\t\tCOALESCE(\"education\", (SELECT * FROM block_impute_fit_9_most_frequent_10)) AS \"education\",\n\t\t\"hours-per-week\",\n\t\tadult_train_1_mlinid0_ctid, index_mlinspect \n\tFROM adult_train_1_mlinid0_ctid\n)"
+  },
+  {
+   "view": "block_one_hot_fit_12_13",
+   "op_id": null,
+   "sql": "CREATE VIEW block_one_hot_fit_12_13 AS (\n\tSELECT \"workclass\", \n\t(array_fill(0, ARRAY[\"rank\" - 1]) || 1 ) || array_fill(0, ARRAY[ CAST((select COUNT(distinct(\"workclass\")) FROM block_impute_mlinid9_11) AS int) - (\"rank\")]) AS \"workclass_one_hot\" \n\t\tFROM (\n\t\tSELECT \"workclass\", CAST(ROW_NUMBER() OVER() AS int) AS \"rank\" \n\t\tFROM (SELECT distinct(\"workclass\") FROM block_impute_mlinid9_11) oh\n\t) one_hot_help\n)"
+  },
+  {
+   "view": "block_one_hot_fit_14_15",
+   "op_id": null,
+   "sql": "CREATE VIEW block_one_hot_fit_14_15 AS (\n\tSELECT \"education\", \n\t(array_fill(0, ARRAY[\"rank\" - 1]) || 1 ) || array_fill(0, ARRAY[ CAST((select COUNT(distinct(\"education\")) FROM block_impute_mlinid9_11) AS int) - (\"rank\")]) AS \"education_one_hot\" \n\t\tFROM (\n\t\tSELECT \"education\", CAST(ROW_NUMBER() OVER() AS int) AS \"rank\" \n\t\tFROM (SELECT distinct(\"education\") FROM block_impute_mlinid9_11) oh\n\t) one_hot_help\n)"
+  },
+  {
+   "view": "block_onehot_mlinid10_16",
+   "op_id": 10,
+   "sql": "CREATE VIEW block_onehot_mlinid10_16 AS (\n\tSELECT \n\t\t\"age\",\n\t\t\"workclass_one_hot\" AS \"workclass\",\n\t\t\"education_one_hot\" AS \"education\",\n\t\t\"hours-per-week\",\n\t\tadult_train_1_mlinid0_ctid, index_mlinspect \n\tFROM block_one_hot_fit_12_13, block_one_hot_fit_14_15, block_impute_mlinid9_11\n\tWHERE\n\t \tblock_impute_mlinid9_11.\"workclass\" = block_one_hot_fit_12_13.\"workclass\" AND \n\t\tblock_impute_mlinid9_11.\"education\" = block_one_hot_fit_14_15.\"education\"\n)"
+  },
+  {
+   "view": "block_std_scalar_fit_17_std_avg_18",
+   "op_id": null,
+   "sql": "CREATE VIEW block_std_scalar_fit_17_std_avg_18 AS (\n\tSELECT (SELECT AVG(\"age\") FROM adult_train_1_mlinid0_ctid) AS avg_col_std_scal,(SELECT STDDEV_POP(\"age\") FROM adult_train_1_mlinid0_ctid) AS std_dev_col_std_scal\n)"
+  },
+  {
+   "view": "block_std_scalar_fit_19_std_avg_20",
+   "op_id": null,
+   "sql": "CREATE VIEW block_std_scalar_fit_19_std_avg_20 AS (\n\tSELECT (SELECT AVG(\"hours-per-week\") FROM adult_train_1_mlinid0_ctid) AS avg_col_std_scal,(SELECT STDDEV_POP(\"hours-per-week\") FROM adult_train_1_mlinid0_ctid) AS std_dev_col_std_scal\n)"
+  },
+  {
+   "view": "block_stdscaler_mlinid11_21",
+   "op_id": 11,
+   "sql": "CREATE VIEW block_stdscaler_mlinid11_21 AS (\n\tSELECT \n\t\t((\"age\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) AS \"age\",\n\t\t\"workclass\",\n\t\t\"education\",\n\t\t((\"hours-per-week\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) AS \"hours-per-week\",\n\t\tadult_train_1_mlinid0_ctid, index_mlinspect \n\tFROM adult_train_1_mlinid0_ctid\n)"
+  },
+  {
+   "view": "block_column_transformer_lvl1_23",
+   "op_id": null,
+   "sql": "CREATE VIEW block_column_transformer_lvl1_23 AS (\n\tWITH lvl0_column_transformer_22 AS (\n\t\tSELECT \n\t\t\tCOALESCE(\"education\", (SELECT * FROM block_impute_fit_9_most_frequent_10)) AS \"education\",\n\t\t\tCOALESCE(\"workclass\", (SELECT * FROM block_impute_fit_7_most_frequent_8)) AS \"workclass\",\n\t\t\t((\"age\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) AS \"age\",\n\t\t\t((\"hours-per-week\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) AS \"hours-per-week\",\n\t\t\tadult_train_1_mlinid0_ctid, index_mlinspect \n\t\tFROM adult_train_1_mlinid0_ctid\n\t)\n\tSELECT \n\t\t\"education_one_hot\" AS \"education\",\n\t\t\"workclass_one_hot\" AS \"workclass\",\n\t\t\"age\",\n\t\t\"hours-per-week\",\n\t\tadult_train_1_mlinid0_ctid, index_mlinspect \n\tFROM block_one_hot_fit_14_15, block_one_hot_fit_12_13, lvl0_column_transformer_22\n\tWHERE\n\t\tlvl0_column_transformer_22.\"workclass\" = block_one_hot_fit_12_13.\"workclass\" AND \n\t\tlvl0_column_transformer_22.\"education\" = block_one_hot_fit_14_15.\"education\"\n)"
+  },
+  {
+   "view": "block_impute_mlinid25_26",
+   "op_id": 25,
+   "sql": "CREATE VIEW block_impute_mlinid25_26 AS (\n\tSELECT \n\t\t\"age\",\n\t\tCOALESCE(\"workclass\", (SELECT * FROM block_impute_fit_7_most_frequent_8)) AS \"workclass\",\n\t\tCOALESCE(\"education\", (SELECT * FROM block_impute_fit_9_most_frequent_10)) AS \"education\",\n\t\t\"hours-per-week\",\n\t\tadult_test_2_mlinid1_ctid, index_mlinspect \n\tFROM adult_test_2_mlinid1_ctid\n)"
+  },
+  {
+   "view": "block_onehot_mlinid27_28",
+   "op_id": 27,
+   "sql": "CREATE VIEW block_onehot_mlinid27_28 AS (\n\tSELECT \n\t\t\"age\",\n\t\t\"workclass_one_hot\" AS \"workclass\",\n\t\t\"education_one_hot\" AS \"education\",\n\t\t\"hours-per-week\",\n\t\tadult_test_2_mlinid1_ctid, index_mlinspect \n\tFROM block_one_hot_fit_12_13, block_one_hot_fit_14_15, block_impute_mlinid25_26\n\tWHERE\n\t \tblock_impute_mlinid25_26.\"workclass\" = block_one_hot_fit_12_13.\"workclass\" AND \n\t\tblock_impute_mlinid25_26.\"education\" = block_one_hot_fit_14_15.\"education\"\n)"
+  },
+  {
+   "view": "block_stdscaler_mlinid29_30",
+   "op_id": 29,
+   "sql": "CREATE VIEW block_stdscaler_mlinid29_30 AS (\n\tSELECT \n\t\t((\"age\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) AS \"age\",\n\t\t\"workclass\",\n\t\t\"education\",\n\t\t((\"hours-per-week\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) AS \"hours-per-week\",\n\t\tadult_test_2_mlinid1_ctid, index_mlinspect \n\tFROM adult_test_2_mlinid1_ctid\n)"
+  },
+  {
+   "view": "block_column_transformer_lvl1_32",
+   "op_id": null,
+   "sql": "CREATE VIEW block_column_transformer_lvl1_32 AS (\n\tWITH lvl0_column_transformer_31 AS (\n\t\tSELECT \n\t\t\tCOALESCE(\"education\", (SELECT * FROM block_impute_fit_9_most_frequent_10)) AS \"education\",\n\t\t\tCOALESCE(\"workclass\", (SELECT * FROM block_impute_fit_7_most_frequent_8)) AS \"workclass\",\n\t\t\t((\"age\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_17_std_avg_18)) AS \"age\",\n\t\t\t((\"hours-per-week\" - (SELECT avg_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) / (SELECT std_dev_col_std_scal FROM block_std_scalar_fit_19_std_avg_20)) AS \"hours-per-week\",\n\t\t\tadult_test_2_mlinid1_ctid, index_mlinspect \n\t\tFROM adult_test_2_mlinid1_ctid\n\t)\n\tSELECT \n\t\t\"education_one_hot\" AS \"education\",\n\t\t\"workclass_one_hot\" AS \"workclass\",\n\t\t\"age\",\n\t\t\"hours-per-week\",\n\t\tadult_test_2_mlinid1_ctid, index_mlinspect \n\tFROM lvl0_column_transformer_31, block_one_hot_fit_14_15, block_one_hot_fit_12_13\n\tWHERE\n\t\tlvl0_column_transformer_31.\"workclass\" = block_one_hot_fit_12_13.\"workclass\" AND \n\t\tlvl0_column_transformer_31.\"education\" = block_one_hot_fit_14_15.\"education\"\n)"
+  }
+ ],
+ "result_queries": [
+  "SELECT \"education\", \"workclass\", \"age\", \"hours-per-week\" FROM block_column_transformer_lvl1_23 ORDER BY index_mlinspect",
+  "SELECT \"income-per-year\" FROM block_binarize_mlinid4_4 ORDER BY index_mlinspect",
+  "SELECT \"education\", \"workclass\", \"age\", \"hours-per-week\" FROM block_column_transformer_lvl1_32 ORDER BY index_mlinspect",
+  "SELECT \"income-per-year\" FROM block_binarize_mlinid7_6 ORDER BY index_mlinspect"
+ ],
+ "steps": [
+  {
+   "op_id": 0,
+   "view": "adult_train_1_mlinid0_ctid",
+   "operator": "Data Source",
+   "line": 11,
+   "label": "L11 Data Source: adult_train.csv",
+   "columns": [
+    "Unnamed: 0",
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 1,
+   "view": "adult_test_2_mlinid1_ctid",
+   "operator": "Data Source",
+   "line": 12,
+   "label": "L12 Data Source: adult_test.csv",
+   "columns": [
+    "Unnamed: 0",
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "tracking_cols": [
+    "adult_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 2,
+   "view": "block_mlinid2_3",
+   "operator": "Projection",
+   "line": 14,
+   "label": "L14 Projection: to ['income-per-year']",
+   "columns": [
+    "income-per-year"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "adult_train_1_mlinid0_ctid"
+  },
+  {
+   "op_id": 4,
+   "view": "block_binarize_mlinid4_4",
+   "operator": "Projection (Modify)",
+   "line": 14,
+   "label": "L14 Projection (Modify)",
+   "columns": [
+    "income-per-year"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_binarize_mlinid4_4"
+  },
+  {
+   "op_id": 5,
+   "view": "block_mlinid5_5",
+   "operator": "Projection",
+   "line": 15,
+   "label": "L15 Projection: to ['income-per-year']",
+   "columns": [
+    "income-per-year"
+   ],
+   "tracking_cols": [
+    "adult_test_2_mlinid1_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "adult_test_2_mlinid1_ctid"
+  },
+  {
+   "op_id": 9,
+   "view": "block_impute_mlinid9_11",
+   "operator": "Transformer",
+   "line": 18,
+   "label": "L18 Transformer: Simple Imputer",
+   "columns": [
+    "age",
+    "workclass",
+    "education",
+    "hours-per-week"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": null
+  },
+  {
+   "op_id": 10,
+   "view": "block_onehot_mlinid10_16",
+   "operator": "Transformer",
+   "line": 19,
+   "label": "L19 Transformer: One-Hot Encoder",
+   "columns": [
+    "age",
+    "workclass",
+    "education",
+    "hours-per-week"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": true,
+   "reuse_view": null
+  },
+  {
+   "op_id": 14,
+   "view": "block_column_transformer_lvl1_23",
+   "operator": "Train Data",
+   "line": 29,
+   "label": "L29 Train Data: Train Data",
+   "columns": [
+    "education",
+    "workclass",
+    "age",
+    "hours-per-week"
+   ],
+   "tracking_cols": [
+    "adult_train_1_mlinid0_ctid"
+   ],
+   "keep_previous": false,
+   "reuse_view": "block_column_transformer_lvl1_23"
+  }
+ ],
+ "dag": [
+  {
+   "op_id": 0,
+   "operator": "Data Source",
+   "function": "pandas.io.parsers.read_csv",
+   "line": 11,
+   "code_ref": [
+    11,
+    13,
+    11,
+    70
+   ],
+   "source_code": "pd.read_csv(\"adult_train.csv\", na_values='', index_col=0)",
+   "description": "adult_train.csv",
+   "columns": [
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "parents": []
+  },
+  {
+   "op_id": 1,
+   "operator": "Data Source",
+   "function": "pandas.io.parsers.read_csv",
+   "line": 12,
+   "code_ref": [
+    12,
+    12,
+    12,
+    68
+   ],
+   "source_code": "pd.read_csv(\"adult_test.csv\", na_values='', index_col=0)",
+   "description": "adult_test.csv",
+   "columns": [
+    "age",
+    "workclass",
+    "fnlwgt",
+    "education",
+    "education-num",
+    "marital-status",
+    "occupation",
+    "relationship",
+    "race",
+    "sex",
+    "capital-gain",
+    "capital-loss",
+    "hours-per-week",
+    "native-country",
+    "income-per-year"
+   ],
+   "parents": []
+  },
+  {
+   "op_id": 2,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 14,
+   "code_ref": [
+    14,
+    44,
+    14,
+    73
+   ],
+   "source_code": "train_data['income-per-year']",
+   "description": "to ['income-per-year']",
+   "columns": [
+    "income-per-year"
+   ],
+   "parents": [
+    0
+   ]
+  },
+  {
+   "op_id": 4,
+   "operator": "Projection (Modify)",
+   "function": "sklearn.preprocessing._label.label_binarize",
+   "line": 14,
+   "code_ref": [
+    14,
+    15,
+    14,
+    101
+   ],
+   "source_code": "preprocessing.label_binarize(train_data['income-per-year'], classes=['>50K', '<=50K'])",
+   "description": "label_binarize, classes: [\"'>50K'\", \"'<=50K'\"]",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    2
+   ]
+  },
+  {
+   "op_id": 5,
+   "operator": "Projection",
+   "function": "pandas.core.frame.__getitem__",
+   "line": 15,
+   "code_ref": [
+    15,
+    43,
+    15,
+    71
+   ],
+   "source_code": "test_data['income-per-year']",
+   "description": "to ['income-per-year']",
+   "columns": [
+    "income-per-year"
+   ],
+   "parents": [
+    1
+   ]
+  },
+  {
+   "op_id": 7,
+   "operator": "Projection (Modify)",
+   "function": "sklearn.preprocessing._label.label_binarize",
+   "line": 15,
+   "code_ref": [
+    15,
+    14,
+    15,
+    99
+   ],
+   "source_code": "preprocessing.label_binarize(test_data['income-per-year'], classes=['>50K', '<=50K'])",
+   "description": "label_binarize, classes: [\"'>50K'\", \"'<=50K'\"]",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    5
+   ]
+  },
+  {
+   "op_id": 9,
+   "operator": "Transformer",
+   "function": "sklearn.impute._base.SimpleImputer",
+   "line": 18,
+   "code_ref": [
+    18,
+    15,
+    18,
+    77
+   ],
+   "source_code": "SimpleImputer(missing_values=np.nan, strategy='most_frequent')",
+   "description": "Simple Imputer",
+   "columns": [
+    "education",
+    "workclass"
+   ],
+   "parents": [
+    0
+   ]
+  },
+  {
+   "op_id": 10,
+   "operator": "Transformer",
+   "function": "sklearn.preprocessing._encoders.OneHotEncoder",
+   "line": 19,
+   "code_ref": [
+    19,
+    15,
+    19,
+    53
+   ],
+   "source_code": "OneHotEncoder(handle_unknown='ignore')",
+   "description": "One-Hot Encoder",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    0
+   ]
+  },
+  {
+   "op_id": 12,
+   "operator": "Transformer",
+   "function": "sklearn.preprocessing._data.StandardScaler",
+   "line": 24,
+   "code_ref": [
+    24,
+    16,
+    24,
+    32
+   ],
+   "source_code": "StandardScaler()",
+   "description": "Standard Scaler",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    0
+   ]
+  },
+  {
+   "op_id": 13,
+   "operator": "Concatenation",
+   "function": "sklearn.compose._column_transformer.ColumnTransformer",
+   "line": 22,
+   "code_ref": [
+    22,
+    32,
+    25,
+    2
+   ],
+   "source_code": "ColumnTransformer(transformers=[\n    ('categorical', nested_categorical_feature_transformation, ['education', 'workclass']),\n    ('numeric', StandardScaler(), ['age', 'hours-per-week'])\n])",
+   "description": null,
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    10,
+    12
+   ]
+  },
+  {
+   "op_id": 14,
+   "operator": "Train Data",
+   "function": "sklearn.tree._classes.DecisionTreeClassifier",
+   "line": 29,
+   "code_ref": [
+    29,
+    19,
+    29,
+    43
+   ],
+   "source_code": "DecisionTreeClassifier()",
+   "description": "Train Data",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    13
+   ]
+  },
+  {
+   "op_id": 15,
+   "operator": "Train Labels",
+   "function": "sklearn.tree._classes.DecisionTreeClassifier",
+   "line": 29,
+   "code_ref": [
+    29,
+    19,
+    29,
+    43
+   ],
+   "source_code": "DecisionTreeClassifier()",
+   "description": "Train Labels",
+   "columns": [
+    "array"
+   ],
+   "parents": [
+    4
+   ]
+  },
+  {
+   "op_id": 16,
+   "operator": "Estimator",
+   "function": "sklearn.tree._classes.DecisionTreeClassifier",
+   "line": 29,
+   "code_ref": [
+    29,
+    19,
+    29,
+    43
+   ],
+   "source_code": "DecisionTreeClassifier()",
+   "description": "Decision Tree",
+   "columns": [],
+   "parents": [
+    14,
+    15
+   ]
+  }
+ ],
+ "train_path": [
+  0,
+  10,
+  12,
+  13,
+  14
+ ],
+ "transpile_ms": 2620.9497451782227,
+ "created": "2026-12-07T20:21:44",
+ "reference": [],
+ "measurements": {
+  "machine": "Linux x86_64, 4 cores, Python 3.8.20",
+  "date": "2026-12-07T20:21:47",
+  "sensitive": [
+   "race",
+   "sex"
+  ],
+  "engines": {
+   "pandas": {
+    "view": {
+     "1": {
+      "pipeline": 435.74,
+      "inspection": 2826.82
+     },
+     "10": {
+      "pipeline": 3748.32,
+      "inspection": 11026.32
+     },
+     "100": {
+      "pipeline": 45638.4,
+      "inspection": 86279.22
+     }
+    },
+    "materialized": {
+     "1": {
+      "pipeline": 435.74,
+      "inspection": 2826.82
+     },
+     "10": {
+      "pipeline": 3748.32,
+      "inspection": 11026.32
+     },
+     "100": {
+      "pipeline": 45638.4,
+      "inspection": 86279.22
+     }
+    }
+   },
+   "duckdb": {
+    "view": {
+     "1": {
+      "load": 141.65,
+      "pipeline": 146.96,
+      "inspection": 31.99
+     },
+     "10": {
+      "load": 227.34,
+      "pipeline": 680.02,
+      "inspection": 128.29
+     },
+     "100": {
+      "load": 1731.22,
+      "pipeline": 6117.79,
+      "inspection": 719.85
+     }
+    },
+    "materialized": {
+     "1": {
+      "load": 151.64,
+      "pipeline": 222.03,
+      "inspection": 21.86
+     },
+     "10": {
+      "load": 279.91,
+      "pipeline": 1069.5,
+      "inspection": 76.63
+     },
+     "100": {
+      "load": 1793.29,
+      "pipeline": 6578.46,
+      "inspection": 427.4
+     }
+    }
+   }
+  }
+ }
+}
