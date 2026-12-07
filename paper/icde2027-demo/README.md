@@ -7,7 +7,7 @@
 | `main.tex` | paper: introduction, methodology, demonstration scenarios, evaluation, conclusion |
 | `references.bib` | bibliography |
 | `results.tex` | numbers used in the text (generated, see below) |
-| `figures/runtime_table.tex`, `figures/scaling.pdf` | evaluation table and figure (generated) |
+| `figures/runtime_table.tex`, `figures/scaling.tex` | evaluation table and figure (generated; the figure is pgfplots code) |
 | `figures/screenshot.png` | screenshot of the interface (healthcare, sensitive columns `race` and `age_group`, line 23 selected) |
 | `make_figures.py` | generates `results.tex`, the table and the figure |
 | `scripts/wasm_bench.js`, `scripts/screenshot.js` | DuckDB-WASM benchmark and screenshot (Playwright, headless Chromium) |
