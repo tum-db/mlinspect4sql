@@ -4,7 +4,7 @@ An interactive web interface for mlinspect-SQL. ML pipelines written with pandas
 SQL once; the pipeline, the `HistogramForColumns` inspection and the `NoBiasIntroducedFor` check then run entirely in
 the browser with [DuckDB-WASM](https://duckdb.org/docs/api/wasm/overview). No data leaves the machine.
 
-![screenshot](../../paper/icde2027-demo/figures/screenshot.png)
+![screenshot](docs/screenshot.png)
 
 * **left**: the Python pipeline (operators are marked; click a line to see the operator's output and its SQL) and
   the generated SQL,
