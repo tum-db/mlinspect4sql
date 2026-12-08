@@ -17,8 +17,7 @@ import gorilla
 import numpy
 import pandas
 from sklearn import preprocessing, compose, tree, impute, linear_model, model_selection
-from tensorflow.keras.wrappers import scikit_learn as keras_sklearn_external  # pylint: disable=no-name-in-module
-from tensorflow.python.keras.wrappers import scikit_learn as keras_sklearn_internal  # pylint: disable=no-name-in-module
+from mlinspect.utils._optional import keras_sklearn_external, keras_sklearn_internal
 from mlinspect.inspections._histogram_for_columns import HistogramForColumns
 
 from mlinspect.backends._backend import BackendResult
@@ -28,7 +27,8 @@ from mlinspect.instrumentation import _pipeline_executor
 from mlinspect.instrumentation._dag_node import DagNode, BasicCodeLocation, DagNodeDetails, CodeReference
 from mlinspect.instrumentation._pipeline_executor import singleton
 from mlinspect.monkeypatching._monkey_patching_utils import execute_patched_func, add_dag_node, \
-    execute_patched_func_indirect_allowed, get_input_info, execute_patched_func_no_op_id, get_optional_code_info_or_none
+    execute_patched_func_indirect_allowed, get_input_info, execute_patched_func_no_op_id, get_optional_code_info_or_none, \
+    split_mlinspect_kwargs, with_original_signature, rename_removed_kwargs
 from mlinspect.monkeypatching._patch_numpy import MlinspectNdarray
 
 from dataclasses import dataclass
@@ -76,13 +76,8 @@ class SklearnComposePatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self,
-                        transformers, *,
-                        remainder='drop',
-                        sparse_threshold=0.3,
-                        n_jobs=None,
-                        transformer_weights=None,
-                        verbose=False):
+    @with_original_signature(compose.ColumnTransformer, add_mlinspect_params=False)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.compose._column_transformer', 'ColumnTransformer') """
         # pylint: disable=no-method-argument
         original = gorilla.get_original_attribute(compose.ColumnTransformer, '__init__')
@@ -90,8 +85,7 @@ class SklearnComposePatching:
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
             # pylint: disable=attribute-defined-outside-init
-            original(self, transformers, remainder=remainder, sparse_threshold=sparse_threshold, n_jobs=n_jobs,
-                     transformer_weights=transformer_weights, verbose=verbose)
+            original(self, *args, **kwargs)
 
             self.mlinspect_filename = caller_filename
             self.mlinspect_lineno = lineno
@@ -304,32 +298,28 @@ class SklearnSimpleImputerPatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, *, missing_values=numpy.nan, strategy="mean",
-                        fill_value=None, verbose=0, copy=True, add_indicator=False,
-                        mlinspect_caller_filename=None, mlinspect_lineno=None,
-                        mlinspect_optional_code_reference=None, mlinspect_optional_source_code=None):
+    @with_original_signature(impute.SimpleImputer)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.impute._base', 'SimpleImputer') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init
         original = gorilla.get_original_attribute(impute.SimpleImputer, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, missing_values=missing_values, strategy=strategy, fill_value=fill_value, verbose=verbose,
-                     copy=copy, add_indicator=add_indicator)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
             self.mlinspect_optional_code_reference = optional_code_reference
             self.mlinspect_optional_source_code = optional_source_code
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, missing_values=missing_values,
-                                             strategy=strategy, fill_value=fill_value, verbose=verbose, copy=copy,
-                                             add_indicator=add_indicator)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit_transform')
     @gorilla.settings(allow_hit=True)
@@ -475,30 +465,29 @@ class SklearnOneHotEncoderPatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, *, categories='auto', drop=None, sparse=True,
-                        dtype=numpy.float64, handle_unknown='error',
-                        mlinspect_caller_filename=None, mlinspect_lineno=None,
-                        mlinspect_optional_code_reference=None, mlinspect_optional_source_code=None):
+    @with_original_signature(preprocessing.OneHotEncoder)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.preprocessing._encoders', 'OneHotEncoder') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init
         original = gorilla.get_original_attribute(preprocessing.OneHotEncoder, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
+        rename_removed_kwargs(original, kwargs, {"sparse": "sparse_output"})  # renamed in scikit-learn 1.2
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, categories=categories, drop=drop, sparse=sparse, dtype=dtype, handle_unknown=handle_unknown)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
             self.mlinspect_optional_code_reference = optional_code_reference
             self.mlinspect_optional_source_code = optional_source_code
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, categories=categories, drop=drop,
-                                             sparse=sparse, dtype=dtype, handle_unknown=handle_unknown)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit_transform')
     @gorilla.settings(allow_hit=True)
@@ -624,29 +613,28 @@ class SklearnStandardScalerPatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, *, copy=True, with_mean=True, with_std=True,
-                        mlinspect_caller_filename=None, mlinspect_lineno=None,
-                        mlinspect_optional_code_reference=None, mlinspect_optional_source_code=None):
+    @with_original_signature(preprocessing.StandardScaler)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.preprocessing._data', 'StandardScaler') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init
         original = gorilla.get_original_attribute(preprocessing.StandardScaler, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, copy=copy, with_mean=with_mean, with_std=with_std)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
             self.mlinspect_optional_code_reference = optional_code_reference
             self.mlinspect_optional_source_code = optional_source_code
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, copy=copy, with_mean=with_mean,
-                                             with_std=with_std)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit_transform')
     @gorilla.settings(allow_hit=True)
@@ -767,29 +755,28 @@ class SklearnKBinsDiscretizerPatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, n_bins=5, *, encode='onehot', strategy='quantile',
-                        mlinspect_caller_filename=None, mlinspect_lineno=None,
-                        mlinspect_optional_code_reference=None, mlinspect_optional_source_code=None):
+    @with_original_signature(preprocessing.KBinsDiscretizer)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.preprocessing._discretization', 'KBinsDiscretizer') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init
         original = gorilla.get_original_attribute(preprocessing.KBinsDiscretizer, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, n_bins=n_bins, encode=encode, strategy=strategy)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
             self.mlinspect_optional_code_reference = optional_code_reference
             self.mlinspect_optional_source_code = optional_source_code
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, n_bins=n_bins, encode=encode,
-                                             strategy=strategy)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit_transform')
     @gorilla.settings(allow_hit=True)
@@ -1272,29 +1259,21 @@ class SklearnDecisionTreePatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, *, criterion="gini", splitter="best", max_depth=None, min_samples_split=2,
-                        min_samples_leaf=1, min_weight_fraction_leaf=0., max_features=None, random_state=None,
-                        max_leaf_nodes=None, min_impurity_decrease=0., min_impurity_split=None, class_weight=None,
-                        presort='deprecated', ccp_alpha=0.0, mlinspect_caller_filename=None,
-                        mlinspect_lineno=None, mlinspect_optional_code_reference=None,
-                        mlinspect_optional_source_code=None):
+    @with_original_signature(tree.DecisionTreeClassifier)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.tree._classes', 'DecisionTreeClassifier') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init, too-many-locals
         original = gorilla.get_original_attribute(tree.DecisionTreeClassifier, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, criterion=criterion, splitter=splitter, max_depth=max_depth,
-                     min_samples_split=min_samples_split, min_samples_leaf=min_samples_leaf,
-                     min_weight_fraction_leaf=min_weight_fraction_leaf, max_features=max_features,
-                     random_state=random_state, max_leaf_nodes=max_leaf_nodes,
-                     min_impurity_decrease=min_impurity_decrease, min_impurity_split=min_impurity_split,
-                     class_weight=class_weight, presort=presort, ccp_alpha=ccp_alpha)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
@@ -1304,15 +1283,7 @@ class SklearnDecisionTreePatching:
             global just_the_model
             just_the_model = copy.deepcopy(self)
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, criterion=criterion,
-                                             splitter=splitter, max_depth=max_depth,
-                                             min_samples_split=min_samples_split, min_samples_leaf=min_samples_leaf,
-                                             min_weight_fraction_leaf=min_weight_fraction_leaf,
-                                             max_features=max_features,
-                                             random_state=random_state, max_leaf_nodes=max_leaf_nodes,
-                                             min_impurity_decrease=min_impurity_decrease,
-                                             min_impurity_split=min_impurity_split,
-                                             class_weight=class_weight, presort=presort, ccp_alpha=ccp_alpha)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit')
     @gorilla.settings(allow_hit=True)
@@ -1405,29 +1376,21 @@ class SklearnLogisticRegressionPatching:
 
     @gorilla.name('__init__')
     @gorilla.settings(allow_hit=True)
-    def patched__init__(self, penalty='l2', *, dual=False, tol=1e-4, C=1.0,  # pylint: disable=invalid-name
-                        fit_intercept=True, intercept_scaling=1, class_weight=None,
-                        random_state=None, solver='lbfgs', max_iter=100,
-                        multi_class='auto', verbose=0, warm_start=False, n_jobs=None,
-                        l1_ratio=None, mlinspect_caller_filename=None,
-                        mlinspect_lineno=None, mlinspect_optional_code_reference=None,
-                        mlinspect_optional_source_code=None):
+    @with_original_signature(linear_model.LogisticRegression)
+    def patched__init__(self, *args, **kwargs):
         """ Patch for ('sklearn.linear_model._logistic', 'LogisticRegression') """
         # pylint: disable=no-method-argument, attribute-defined-outside-init, too-many-locals
         original = gorilla.get_original_attribute(linear_model.LogisticRegression, '__init__')
+        kwargs, mlinspect_kwargs = split_mlinspect_kwargs(kwargs)
 
-        self.mlinspect_caller_filename = mlinspect_caller_filename
-        self.mlinspect_lineno = mlinspect_lineno
-        self.mlinspect_optional_code_reference = mlinspect_optional_code_reference
-        self.mlinspect_optional_source_code = mlinspect_optional_source_code
+        self.mlinspect_caller_filename = mlinspect_kwargs.get('mlinspect_caller_filename')
+        self.mlinspect_lineno = mlinspect_kwargs.get('mlinspect_lineno')
+        self.mlinspect_optional_code_reference = mlinspect_kwargs.get('mlinspect_optional_code_reference')
+        self.mlinspect_optional_source_code = mlinspect_kwargs.get('mlinspect_optional_source_code')
 
         def execute_inspections(_, caller_filename, lineno, optional_code_reference, optional_source_code):
             """ Execute inspections, add DAG node """
-            original(self, penalty=penalty, dual=dual, tol=tol, C=C,
-                     fit_intercept=fit_intercept, intercept_scaling=intercept_scaling, class_weight=class_weight,
-                     random_state=random_state, solver=solver, max_iter=max_iter,
-                     multi_class=multi_class, verbose=verbose, warm_start=warm_start, n_jobs=n_jobs,
-                     l1_ratio=l1_ratio)
+            original(self, *args, **kwargs)
 
             self.mlinspect_caller_filename = caller_filename
             self.mlinspect_lineno = lineno
@@ -1437,13 +1400,7 @@ class SklearnLogisticRegressionPatching:
             global just_the_model
             just_the_model = copy.deepcopy(self)
 
-        return execute_patched_func_no_op_id(original, execute_inspections, self, penalty=penalty, dual=dual, tol=tol,
-                                             C=C, fit_intercept=fit_intercept, intercept_scaling=intercept_scaling,
-                                             class_weight=class_weight,
-                                             random_state=random_state, solver=solver, max_iter=max_iter,
-                                             multi_class=multi_class, verbose=verbose, warm_start=warm_start,
-                                             n_jobs=n_jobs,
-                                             l1_ratio=l1_ratio)
+        return execute_patched_func_no_op_id(original, execute_inspections, self, *args, **kwargs)
 
     @gorilla.name('fit')
     @gorilla.settings(allow_hit=True)

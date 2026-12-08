@@ -7,11 +7,12 @@ def results_to_np_array(results: list):
     to_return = []
     for i, (col_names, res) in enumerate(results):
         # print(str(col_names) + "__" + "#" * 10)
-        columns = np.transpose(np.array(res))
-
-        if len(columns.shape) == 1 or columns.shape[1] == 0:
+        if len(res) == 0 or len(res[0]) == 0:
             to_return.append(np.array(res))  # r is empty
             continue
+        # column-wise without a 2-d array of all rows: rows can hold lists (e.g. one-hot encodings), which numpy >= 1.24
+        # no longer turns into an object array implicitly
+        columns = list(zip(*res))
 
         columns_as_np_arrays = []
         for name, col in zip(col_names, columns):

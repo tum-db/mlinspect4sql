@@ -8,7 +8,6 @@ from typing import Iterable, Dict
 import collections
 
 import pandas
-from matplotlib import pyplot
 from pandas import DataFrame
 
 from mlinspect.checks._check import Check, CheckStatus, CheckResult
@@ -148,6 +147,7 @@ class NoBiasIntroducedFor(Check):
         """
         Plot before and after histograms visualising a DistributionChange
         """
+        from matplotlib import pyplot  # pylint: disable=import-outside-toplevel
         pyplot.subplot(1, 2, 1)
         keys = distribution_change.before_and_after_df["sensitive_column_value"]
         keys = [str(key) for key in keys]  # Necessary because of null values

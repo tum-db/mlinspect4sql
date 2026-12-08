@@ -216,3 +216,43 @@ def get_optional_code_info_or_none(optional_code_reference: CodeReference or Non
         assert optional_source_code is None
         code_info_or_none = None
     return code_info_or_none
+
+
+MLINSPECT_INIT_PARAMS = ("mlinspect_caller_filename", "mlinspect_lineno", "mlinspect_optional_code_reference",
+                         "mlinspect_optional_source_code")
+
+
+def split_mlinspect_kwargs(kwargs):
+    """ Separates the mlinspect parameters of a patched __init__ from the ones of the original __init__ """
+    own = {key: kwargs.pop(key) for key in MLINSPECT_INIT_PARAMS if key in kwargs}
+    return kwargs, own
+
+
+def with_original_signature(cls, add_mlinspect_params=True):
+    """
+    A patched __init__(self, *args, **kwargs) gets the signature of the original __init__ of the installed library
+    version (plus the mlinspect parameters): scikit-learn derives get_params/clone from this signature, and the
+    patch works for every version instead of one hard-coded parameter list.
+    """
+    import inspect  # pylint: disable=import-outside-toplevel
+
+    def decorator(func):
+        original = inspect.signature(cls.__init__)
+        params = [p for p in original.parameters.values() if p.kind != inspect.Parameter.VAR_KEYWORD]
+        if add_mlinspect_params:
+            params += [inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY, default=None)
+                       for name in MLINSPECT_INIT_PARAMS if name not in original.parameters]
+        params += [p for p in original.parameters.values() if p.kind == inspect.Parameter.VAR_KEYWORD]
+        func.__signature__ = original.replace(parameters=params)
+        return func
+    return decorator
+
+
+def rename_removed_kwargs(original_init, kwargs, renamed):
+    """ Pipelines written for older library versions: map parameters that were renamed to their new name """
+    import inspect  # pylint: disable=import-outside-toplevel
+    params = inspect.signature(original_init).parameters
+    for old, new in renamed.items():
+        if old in kwargs and old not in params and new in params:
+            kwargs[new] = kwargs.pop(old)
+    return kwargs

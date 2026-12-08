@@ -191,6 +191,10 @@ def transpile(code: str, data_dir: pathlib.Path, name: str = "custom", meta: Opt
                                keep_previous_res, previous_res_node, operation_type, not_materialize)
 
     SQLHistogramForColumns.sql_update_backend_result = recording_update
+    # every transpilation uses a new database: restart the name counter, so that the same pipeline always yields
+    # the same view names (mlinspect continues it to avoid collisions in a shared database)
+    from mlinspect.instrumentation._pipeline_executor import singleton  # pylint: disable=import-outside-toplevel
+    singleton.sql_logic = None
     t_0 = time.time()
     try:
         with working_directory(data_dir):
@@ -447,7 +451,9 @@ def replay_sql(bundle: dict, engine: str, scale: int, sensitive: List[str], dsn:
             return con.execute(DuckDBConnector.to_duckdb_dialect(sql)).fetchall()
 
         def fetch_result(sql):  # the result is handed over to the ML library as Arrow table (same as DuckDB-WASM)
-            return con.execute(DuckDBConnector.to_duckdb_dialect(sql)).arrow()
+            cursor = con.execute(DuckDBConnector.to_duckdb_dialect(sql))
+            # Arrow result (DuckDB < 1.4: fetch_arrow_table, >= 2.0: to_arrow_table)
+            return cursor.to_arrow_table() if hasattr(cursor, "to_arrow_table") else cursor.fetch_arrow_table()
 
         def load(source):
             orig_dir = SCENARIOS[bundle["name"]]["data_dir"]

@@ -2,7 +2,10 @@ from mlinspect.to_sql.data_source_sql_handling import CreateTablesFromDataSource
 from .dbms_connector import Connector
 from .connector_utility import results_to_np_array
 from mlinspect.utils import store_timestamp
-import psycopg2
+try:
+    import psycopg2
+except ImportError:  # only needed to connect (not for just_code=True)
+    psycopg2 = None
 import subprocess
 import time
 import fcntl

@@ -28,8 +28,7 @@ import gorilla
 import numpy
 import pandas
 from sklearn import preprocessing, compose, tree, impute, linear_model, model_selection
-from tensorflow.keras.wrappers import scikit_learn as keras_sklearn_external  # pylint: disable=no-name-in-module
-from tensorflow.python.keras.wrappers import scikit_learn as keras_sklearn_internal  # pylint: disable=no-name-in-module
+from mlinspect.utils._optional import keras_sklearn_external, keras_sklearn_internal
 
 from mlinspect.backends._backend import BackendResult
 from mlinspect.backends._sklearn_backend import SklearnBackend

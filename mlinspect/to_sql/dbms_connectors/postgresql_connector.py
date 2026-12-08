@@ -1,7 +1,10 @@
 from mlinspect.to_sql.data_source_sql_handling import CreateTablesFromDataSource
 from mlinspect.to_sql.dbms_connectors.dbms_connector import Connector
 from .connector_utility import results_to_np_array
-import psycopg2
+try:
+    import psycopg2
+except ImportError:  # only needed to connect (not for just_code=True)
+    psycopg2 = None
 import pandas
 from mlinspect.utils import store_timestamp
 import time

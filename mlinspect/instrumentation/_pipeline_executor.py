@@ -7,11 +7,8 @@ from typing import Iterable, List
 
 import gorilla
 import pandas
-import nbformat
 import networkx
-from astmonkey.transformers import ParentChildNodeTransformer
-import astor  # from astmonkey import visitors -> visitors unfortunately is buggy.
-from nbconvert import PythonExporter
+from mlinspect.utils._optional import ParentChildNodeTransformer, ast_to_source  # also fixes gorilla
 
 from .. import monkeypatchingSQL
 from .. import monkeypatching
@@ -180,9 +177,15 @@ class PipelineExecutor:
 
         parsed_modified_ast = self.instrument_pipeline(parsed_ast, self.track_code_references)
 
-        modified_code = astor.to_source(parsed_modified_ast)
+        modified_code = ast_to_source(parsed_modified_ast)
         # Do the monkey patching and the inspection:
-        exec(compile(modified_code, filename=self.source_code_path, mode="exec"), PipelineExecutor.script_scope)
+        try:
+            exec(compile(modified_code, filename=self.source_code_path, mode="exec"), PipelineExecutor.script_scope)
+        finally:
+            # a failing pipeline never reaches its undo_monkey_patch() call: without this, the patches stay active
+            # and the next run in the same process (e.g. in the browser with Pyodide) patches the patches
+            if getattr(self, "patches_applied", False):
+                undo_monkey_patch()
         return
 
     def get_next_op_id(self):
@@ -282,6 +285,8 @@ class PipelineExecutor:
                 source_code = file.read()
             source_code_path = python_path
         elif notebook_path is not None:
+            import nbformat  # pylint: disable=import-outside-toplevel
+            from nbconvert import PythonExporter  # pylint: disable=import-outside-toplevel
             with open(notebook_path) as file:
                 notebook = nbformat.reads(file.read(), nbformat.NO_CONVERT)
                 exporter = PythonExporter()
@@ -332,6 +337,7 @@ def monkey_patch():
     patches = gorilla.find_patches(patch_sources)
     for patch in patches:
         gorilla.apply(patch)
+    singleton.patches_applied = True
 
 
 def undo_monkey_patch():
@@ -342,6 +348,7 @@ def undo_monkey_patch():
     patches = gorilla.find_patches(patch_sources)
     for patch in patches:
         gorilla.revert(patch)
+    singleton.patches_applied = False
 
     # Fix the problem gorilla has with restoring the comparison operators:
     if singleton.to_sql:
