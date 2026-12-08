@@ -22,6 +22,8 @@ inspect it without any server. No data leaves the machine.
 
 ## Run it
 
+Online: https://maxemanuel.github.io/mlinspect-to-go/ (GitHub Pages, deployed by `.github/workflows/pages.yml`).
+
 ```bash
 # 1) static mode: any web server works, everything (incl. editing and transpiling) runs in the browser
 python -m mlinspect.web.export --static-site /tmp/mlinspect-to-go [--with-vendor]  # app, bundles, CSVs, mlinspect.zip

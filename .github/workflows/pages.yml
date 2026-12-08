@@ -1,0 +1,53 @@
+# Publishes the mlinspect to go web interface (mlinspect/web) as a static site on GitHub Pages.
+# Everything runs in the visitor's browser: DuckDB-WASM and Pyodide (with pandas, scikit-learn and mlinspect) are
+# vendored into the site, so it does not depend on a CDN.
+# Enable once: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Web interface on GitHub Pages
+
+on:
+  push:
+    branches: [master, main, claude/mlinspect-web-interface-bh4z8t]
+    paths: ["mlinspect/**", "example_pipelines/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Python dependencies of the site build
+        run: pip install pandas scikit-learn networkx gorilla
+      - name: Vendor DuckDB-WASM
+        run: bash mlinspect/web/vendor_duckdb.sh
+      - name: Vendor Pyodide
+        run: bash mlinspect/web/vendor_pyodide.sh
+      - name: Build the static site
+        run: PYTHONPATH=. python -m mlinspect.web.export --static-site _site --with-vendor
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
