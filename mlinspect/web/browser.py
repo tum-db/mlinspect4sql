@@ -33,12 +33,15 @@ class JsonConnection:
         self._rows = []
         self.statements = 0
         self.query_ms = 0.0
+        self.slowest = []  # (ms, statement) of the slowest statements
 
     def execute(self, sql):
         t_0 = time.time()
         out = json.loads(str(self._query_json(sql)))
-        self.query_ms += (time.time() - t_0) * 1000
+        elapsed = (time.time() - t_0) * 1000
+        self.query_ms += elapsed
         self.statements += 1
+        self.slowest = sorted(self.slowest + [(round(elapsed, 1), sql[:200])], reverse=True)[:3]
         if "error" in out:
             raise RuntimeError(f"DuckDB-WASM: {out['error']}\n{sql[:500]}")
         columns = out.get("columns") or []
@@ -65,5 +68,6 @@ def transpile(code: str, data_dir: str, name: str, meta_json: str, query_json) -
         bundle = export.transpile.direct(code, pathlib.Path(data_dir), name=name, meta=meta, connection=connection)
     bundle["transpiled_in"] = "browser"
     bundle["transpile_stats"] = {"total_ms": (time.time() - t_0) * 1000, "duckdb_ms": connection.query_ms,
-                                 "statements": connection.statements, "stdout": stdout.getvalue()[-2000:]}
+                                 "statements": connection.statements, "slowest": connection.slowest,
+                                 "stdout": stdout.getvalue()[-2000:]}
     return json.dumps(bundle)
