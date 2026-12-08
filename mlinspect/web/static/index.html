@@ -37,12 +37,15 @@
         <button type="button" data-tab="python" class="active">Python pipeline</button>
         <button type="button" data-tab="sql">Generated SQL</button>
       </div>
-      <div class="live-only">
+      <div class="edit-controls">
+        <label class="ghost upload editing-only" title="CSV files for your pipeline: read them with pd.read_csv('name.csv')">Add CSV…
+          <input id="upload" type="file" accept=".csv,text/csv" multiple hidden></label>
         <button id="edit" type="button" class="ghost">Edit</button>
-        <button id="transpile" type="button" class="ghost">Transpile &amp; run</button>
+        <button id="transpile" type="button" class="ghost" title="Transpile the pipeline with mlinspect (Python, in this browser via Pyodide) and run it in DuckDB-WASM">Transpile &amp; run</button>
       </div>
     </div>
     <p id="scenario-description" class="description"></p>
+    <p id="uploads" class="description editing-only"></p>
     <div id="python" class="code"></div>
     <textarea id="editor" class="code editor" spellcheck="false" hidden></textarea>
     <div id="sql" class="code sql" hidden></div>

@@ -47,6 +47,7 @@ and `execute_in_sql(dbms_connector=DuckDBConnector(), mode="VIEW", materialize=T
 `mlinspect/web` contains an interactive web interface that runs the transpiled pipelines and the bias inspection
 entirely in the browser with DuckDB-WASM: preview the tables, click on columns to mark them as sensitive and see how
 the ratio of every group changes along the pipeline as well as the runtime of different engines.
+mlinspect itself runs in the browser as well (Pyodide), so pipelines can be edited and transpiled without a server.
 Start it with `python -m mlinspect.web.server` and open http://localhost:8765, see [mlinspect/web/README.md](mlinspect/web/README.md).
 The corresponding ICDE 2027 demonstration paper is kept in a separate (private) repository.
 

@@ -59,6 +59,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):  # pylint: disable=invalid-name
+        if urlparse(self.path).path == "/py/mlinspect.zip":  # the package for Pyodide, built from the sources
+            body = export.build_python_package()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return None
         if self.path.startswith("/api/info"):
             engines = ["pandas", "duckdb"] + sorted(CONFIG["dsns"])
             return self._json({"live": True, "engines": engines, "scenarios": list(export.SCENARIOS)})

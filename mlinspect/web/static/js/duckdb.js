@@ -58,7 +58,7 @@ export class Engine {
     this.conn = conn;
     this.version = version;
     this.source = source;
-    this.files = new Set();
+    this.files = new Map(); // name -> url
   }
 
   /** Runs a statement and returns {columns, rows} with plain JS values. */
@@ -77,12 +77,13 @@ export class Engine {
   }
 
   async registerFile(name, url) {
-    if (this.files.has(name)) return;
+    if (this.files.get(name) === url) return;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Could not fetch ${url} (${res.status})`);
     const buffer = new Uint8Array(await res.arrayBuffer());
+    if (this.files.has(name)) await this.db.dropFile(name);
     await this.db.registerFileBuffer(name, buffer);
-    this.files.add(name);
+    this.files.set(name, url);
   }
 
   /** Drops all user views, tables and sequences (a fresh run in the same database). */

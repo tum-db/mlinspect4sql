@@ -35,9 +35,13 @@ class DuckDBConnector(Connector):
         just_code(bool): only generate the code, do not execute anything.
         add_mlinspect_serial(bool): add the "index_mlinspect" column to each loaded table (allows row-wise ops).
         threads(int|None): optional limit of DuckDB worker threads.
+        connection: optional, an already open connection with ``execute(sql)`` returning a cursor with
+            ``description`` and ``fetchall()``; used inside the browser, where the queries go to DuckDB-WASM
+            (see mlinspect/web/browser.py).
     """
 
-    def __init__(self, database=":memory:", just_code=False, add_mlinspect_serial=True, threads=None):
+    def __init__(self, database=":memory:", just_code=False, add_mlinspect_serial=True, threads=None,
+                 connection=None):
         # pylint: disable=super-init-not-called
         self.index_col_name = "index_mlinspect"
         self.add_mlinspect_serial = add_mlinspect_serial
@@ -46,8 +50,11 @@ class DuckDBConnector(Connector):
         self._seq_id = 0
         if just_code:
             return
-        import duckdb  # pylint: disable=import-outside-toplevel
-        self.connection = duckdb.connect(database=database)
+        if connection is not None:
+            self.connection = connection
+        else:
+            import duckdb  # pylint: disable=import-outside-toplevel
+            self.connection = duckdb.connect(database=database)
         if threads:
             self.connection.execute(f"SET threads TO {int(threads)};")
         for macro in DUCKDB_COMPAT_MACROS:
@@ -151,6 +158,8 @@ class DuckDBConnector(Connector):
         return f"DROP SEQUENCE IF EXISTS {seq} CASCADE;\nCREATE SEQUENCE {seq} START 1;\n" + sql_code
 
     def add_dataframe(self, data_frame: pandas.DataFrame, table_name: str, *args, **kwargs) -> (list, str):
+        if not hasattr(self.connection, "register"):
+            raise NotImplementedError("DataFrames that are not read from a CSV file are not supported here")
         self.connection.register(f"{table_name}_df", data_frame)
         sql_code = f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM {table_name}_df;"
         self.connection.execute(sql_code)

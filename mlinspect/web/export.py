@@ -148,10 +148,12 @@ def split_statements(sql: str) -> List[str]:
 # Transpilation
 # ----------------------------------------------------------------------------------------------------------------
 @isolated
-def transpile(code: str, data_dir: pathlib.Path, name: str = "custom", meta: Optional[dict] = None) -> dict:
+def transpile(code: str, data_dir: pathlib.Path, name: str = "custom", meta: Optional[dict] = None,
+              connection=None) -> dict:
     """
     Runs the mlinspect-SQL transpiler on `code` (with DuckDB as executing engine) and records everything that is
     needed to replay the pipeline and its inspection on another engine.
+    `connection`: optional open DuckDB connection (in the browser: DuckDB-WASM, see browser.py).
     """
     # pylint: disable=too-many-locals,import-outside-toplevel
     from mlinspect import PipelineInspector
@@ -198,8 +200,9 @@ def transpile(code: str, data_dir: pathlib.Path, name: str = "custom", meta: Opt
     t_0 = time.time()
     try:
         with working_directory(data_dir):
+            connector = RecordingDuckDBConnector(connection=connection)
             result = PipelineInspector.on_pipeline_from_string(code) \
-                .execute_in_sql(dbms_connector=RecordingDuckDBConnector(), mode="VIEW", materialize=False)
+                .execute_in_sql(dbms_connector=connector, mode="VIEW", materialize=False)
     finally:
         SQLHistogramForColumns.sql_update_backend_result = original_update
     transpile_ms = (time.time() - t_0) * 1000
@@ -598,11 +601,36 @@ def build_all(out_dir: pathlib.Path, names: List[str], scales: List[int], engine
     (out_dir / "index.json").write_text(json.dumps({"scenarios": index}, indent=1))
 
 
-def build_static_site(target: pathlib.Path):
-    """ Copies the web app + bundles + CSV data into a directory that can be served by any static web server. """
+def build_python_package() -> bytes:
+    """
+    Zip archive of the mlinspect package (plus gorilla, which Pyodide does not ship) for the transpiler worker in the
+    browser (static/js/pyodide-worker.js). pandas, scikit-learn and networkx come from the Pyodide distribution.
+    """
+    import io
+    import zipfile
+    import gorilla  # pylint: disable=import-outside-toplevel
+    package_dir = ROOT / "mlinspect"
+    skip_dirs = {"__pycache__", "static", "docs", "generated_code"}
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(package_dir.rglob("*.py")):
+            if skip_dirs.isdisjoint(path.relative_to(package_dir).parts):
+                archive.write(path, path.relative_to(ROOT).as_posix())
+        archive.writestr("mlinspect/to_sql/generated_code/.gitignore", "*.sql\n")  # the transpiler writes here
+        archive.write(gorilla.__file__, "gorilla.py")
+    return buffer.getvalue()
+
+
+def build_static_site(target: pathlib.Path, with_vendor=False):
+    """
+    Copies the web app + bundles + CSV data + the mlinspect package for Pyodide into a directory that can be served
+    by any static web server. `with_vendor`: also copy the vendored DuckDB-WASM and Pyodide (offline use).
+    """
     if target.exists():
         shutil.rmtree(target)
-    shutil.copytree(STATIC_DIR, target, ignore=shutil.ignore_patterns("vendor"))
+    shutil.copytree(STATIC_DIR, target, ignore=None if with_vendor else shutil.ignore_patterns("vendor"))
+    (target / "py").mkdir(exist_ok=True)
+    (target / "py" / "mlinspect.zip").write_bytes(build_python_package())
     for name, meta in SCENARIOS.items():
         (target / "data" / name).mkdir(parents=True, exist_ok=True)
         for file in meta["files"]:
@@ -619,9 +647,11 @@ def main():
     parser.add_argument("--umbra", help="libpq DSN of an Umbra server, enables the Umbra measurements")
     parser.add_argument("--out", default=str(BUNDLE_DIR))
     parser.add_argument("--static-site", help="only copy the app incl. data into this directory")
+    parser.add_argument("--with-vendor", action="store_true",
+                        help="--static-site: include the vendored DuckDB-WASM and Pyodide (offline use)")
     args = parser.parse_args()
     if args.static_site:
-        build_static_site(pathlib.Path(args.static_site))
+        build_static_site(pathlib.Path(args.static_site), args.with_vendor)
         return
     dsns, engines = {}, list(args.engines)
     for engine in ("postgresql", "umbra"):

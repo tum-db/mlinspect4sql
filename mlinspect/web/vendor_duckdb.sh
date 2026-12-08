@@ -14,6 +14,9 @@ mkdir -p "$TARGET"
 # duckdb-browser.mjs imports apache-arrow: bundle both into one ES module
 npx esbuild node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser.mjs --bundle --format=esm \
     --outfile="$TARGET/duckdb-bundle.mjs" --log-level=warning
+# synchronous bindings, used next to Pyodide in the transpiler worker (static/js/pyodide-worker.js)
+npx esbuild node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-blocking.mjs --bundle --format=esm \
+    --outfile="$TARGET/duckdb-blocking-bundle.mjs" --log-level=warning
 for f in duckdb-mvp.wasm duckdb-eh.wasm duckdb-browser-mvp.worker.js duckdb-browser-eh.worker.js; do
     cp "node_modules/@duckdb/duckdb-wasm/dist/$f" "$TARGET/"
 done

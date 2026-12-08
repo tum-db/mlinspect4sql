@@ -101,3 +101,65 @@ def test_scaled_replay_keeps_ratios():
         assert p_1["ratios"] == pytest.approx(p_3["ratios"])
         compared += 1
     assert compared >= 3
+
+
+def _json_query(connection):
+    """ Stand-in for DuckDB-WASM in the browser: a function sql -> JSON result (see static/js/pyodide-worker.js). """
+    import json
+
+    def query_json(sql):
+        try:
+            cursor = connection.execute(sql)
+            if cursor.description is None:
+                return json.dumps({"columns": [], "rows": []})
+            return json.dumps({"columns": [d[0] for d in cursor.description],
+                               "rows": [list(row) for row in cursor.fetchall()]}, default=float)
+        except Exception as error:  # pylint: disable=broad-except
+            return json.dumps({"error": str(error)})
+    return query_json
+
+
+def test_browser_transpile_over_json_connection():
+    """ The in-browser entry point (Pyodide) yields the same bundle as the transpilation with native DuckDB. """
+    import json
+    import duckdb
+    from mlinspect.web import browser
+    meta = export.SCENARIOS["compas"]
+    code = meta["code"].read_text()
+    native = export.transpile(code, meta["data_dir"], name="compas", meta=meta)
+
+    @export.isolated
+    def in_browser():
+        return json.loads(browser.transpile(code, str(meta["data_dir"]), "compas", json.dumps({}),
+                                            _json_query(duckdb.connect())))
+    bundle = in_browser()
+    assert bundle["transpiled_in"] == "browser" and bundle["transpile_stats"]["statements"] > 0
+    assert len(bundle["statements"]) == len(native["statements"])
+    assert [s["view"] for s in bundle["steps"]] == [s["view"] for s in native["steps"]]
+    histograms = [inspection.compute_histograms(b, ["race", "sex"], _replay(b)) for b in (bundle, native)]
+    assert histograms[0] == histograms[1]
+
+
+def _replay(bundle):
+    import duckdb
+    from mlinspect.to_sql.dbms_connectors.duckdb_connector import DUCKDB_COMPAT_MACROS
+    connection = duckdb.connect()
+    for macro in DUCKDB_COMPAT_MACROS:
+        connection.execute(macro)
+    data_dir = export.SCENARIOS[bundle["name"]]["data_dir"]
+    for source in bundle["sources"]:
+        for stmt in export._absolute_load(source, data_dir):  # pylint: disable=protected-access
+            connection.execute(DuckDBConnector.to_duckdb_dialect(DuckDBConnector.serial_to_sequence(
+                stmt, source["table"])))
+    for stmt in bundle["statements"]:
+        connection.execute(DuckDBConnector.to_duckdb_dialect(stmt["sql"]))
+    return lambda sql: connection.execute(DuckDBConnector.to_duckdb_dialect(sql)).fetchall()
+
+
+def test_python_package_for_pyodide():
+    import io
+    import zipfile
+    names = zipfile.ZipFile(io.BytesIO(export.build_python_package())).namelist()
+    assert "mlinspect/web/browser.py" in names and "gorilla.py" in names
+    assert "mlinspect/to_sql/generated_code/.gitignore" in names
+    assert not any("/static/" in n or "__pycache__" in n for n in names)

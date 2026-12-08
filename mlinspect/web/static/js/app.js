@@ -4,6 +4,7 @@ import { COMPAT_MACROS, loadStatements, materialize, toDuckDB } from './dialect.
 import { computeHistograms, evaluate } from './inspection.js';
 import { ColorRegistry, fmtMs, ratioChart, runtimeChart } from './charts.js';
 import { CodeView, highlightPython } from './code.js';
+import { BrowserTranspiler } from './transpiler.js';
 
 const ENGINES = [
   { key: 'wasm', label: 'DuckDB-WASM (browser)' },
@@ -42,7 +43,11 @@ const state = {
   colors: new ColorRegistry(),
   chartView: 'change',
   queries: 0,
+  uploads: new Map(), // CSV files added by the user: name -> {file, url}
 };
+
+// mlinspect itself (Python) runs in a web worker with Pyodide; started on first use
+const transpiler = new BrowserTranspiler((text) => setStatus(esc(text), 'pending'));
 
 const codeView = new CodeView($('#python'), { onSelectLine: selectLine });
 
@@ -75,12 +80,12 @@ async function main() {
   try {
     state.engine = await initDuckDB();
     for (const m of COMPAT_MACROS) await state.engine.exec(m);
-    setStatus(`<b>DuckDB ${esc(state.engine.version)}</b> · WASM (${state.engine.source === 'local' ? 'vendored' : 'jsDelivr'})`
-      + `${live ? ' · <span title="Python server connected: edit + transpile + native measurements">live server</span>' : ''}`, 'ready');
+    engineStatus();
   } catch (e) {
     setStatus(`DuckDB-WASM could not be started: ${esc(e.message)}`, 'error');
     throw e;
   }
+  renderUploads();
   await loadScenario($('#scenario').value);
 }
 
@@ -98,6 +103,7 @@ function bindControls() {
   }
   $('#edit').addEventListener('click', toggleEdit);
   $('#transpile').addEventListener('click', transpileEdited);
+  $('#upload').addEventListener('change', addUploads);
   $('#measure').addEventListener('click', measureNative);
   window.addEventListener('resize', debounce(() => { renderInspection(false); renderRuntime(); }, 150));
 }
@@ -387,7 +393,8 @@ function renderSql() {
   const { bundle } = state;
   const lines = new Map(bundle.steps.map((s) => [s.view, s]));
   const blocks = [];
-  blocks.push(`<div class="sql-comment">-- ${esc(bundle.title)}: transpiled by mlinspect-SQL in ${fmtMs(bundle.transpile_ms || 0)}, `
+  blocks.push(`<div class="sql-comment">-- ${esc(bundle.title)}: transpiled by mlinspect-SQL in ${fmtMs(bundle.transpile_ms || 0)}`
+    + `${bundle.transpiled_in === 'browser' ? ` in this browser (Python ${esc(bundle.transpile_stats?.python || '')}, Pyodide)` : ''}, `
     + 'shown in the DuckDB dialect (rewritten on the fly from PostgreSQL)</div>');
   for (const source of bundle.sources) {
     blocks.push(`<div class="sql-block" data-view="${source.view}"><div class="sql-comment">-- L${source.line} read_csv: ${esc(source.file)}</div>`
@@ -453,34 +460,90 @@ function renderRuntime() {
     + `data ×${state.scale}. Native engines replay the same SQL (pandas: original mlinspect).`;
 }
 
-// ------------------------------------------------------------------------------------------------ live server
+// ------------------------------------------------------------------------------------------------ edit + transpile
 function toggleEdit() {
   const editing = !document.body.classList.contains('editing');
   document.body.classList.toggle('editing', editing);
   $('#edit').textContent = editing ? 'Cancel' : 'Edit';
   if (!editing) $('#editor').value = state.bundle.python;
   showCodeTab('python');
+  if (editing && !useServer()) transpiler.init().then(engineStatus).catch(() => {}); // warm up Python in the background
+}
+
+/** ?transpiler=server: transpile with the Python live server instead of Pyodide in the browser. */
+const useServer = () => Boolean(state.live) && new URLSearchParams(location.search).get('transpiler') === 'server';
+
+function engineStatus() {
+  const e = state.engine;
+  const py = transpiler.info;
+  setStatus(`<b>DuckDB ${esc(e.version)}</b> · WASM (${e.source === 'local' ? 'vendored' : 'jsDelivr'})`
+    + (py ? ` · <span title="mlinspect runs in this browser: Pyodide ${esc(py.pyodide)}, DuckDB-WASM ${esc(py.duckdb)}">`
+      + `Python ${esc(py.python)} (Pyodide)</span>` : '')
+    + (state.live ? ' · <span title="Python server connected: native measurements">live server</span>' : ''), 'ready');
+}
+
+function renderUploads() {
+  $('#uploads').innerHTML = state.uploads.size
+    ? `Your CSV files: ${[...state.uploads.keys()].map((n) => `<code>${esc(n)}</code>`).join(', ')}`
+      + ' (read them with <code>pd.read_csv(\'name.csv\')</code>)'
+    : 'Add CSV files to inspect your own data; they stay in this browser.';
+}
+
+function addUploads(event) {
+  for (const file of event.target.files) {
+    const old = state.uploads.get(file.name);
+    if (old) URL.revokeObjectURL(old.url);
+    state.uploads.set(file.name, { file, url: URL.createObjectURL(file) });
+  }
+  event.target.value = '';
+  renderUploads();
 }
 
 async function transpileEdited() {
-  if (!state.live) return;
   const code = document.body.classList.contains('editing') ? $('#editor').value : state.bundle.python;
+  const old = state.bundle;
   setBusy(true, 'Transpiling…');
+  let bundle;
   try {
-    const res = await fetch('api/transpile', { method: 'POST', body: JSON.stringify({ scenario: state.bundle.name, code }) });
-    const bundle = await res.json();
-    if (!res.ok) throw new Error(bundle.error);
-    bundle.measurements = state.bundle.measurements;
-    bundle.reference = [];
+    if (useServer()) {
+      const res = await fetch('api/transpile', { method: 'POST', body: JSON.stringify({ scenario: old.name, code }) });
+      bundle = await res.json();
+      if (!res.ok) throw new Error(bundle.error);
+    } else {
+      const files = new Map(old.sources.map((s) => [s.file, { name: s.file, url: new URL(s.url, location.href).href }]));
+      for (const [name, u] of state.uploads) files.set(name, { name, url: u.url });
+      const meta = { title: old.title, description: old.description, sensitive: old.default_sensitive,
+        scale_keys: old.scale_keys };
+      bundle = await transpiler.transpile(old.name, code, meta, [...files.values()]);
+      for (const source of bundle.sources) {
+        const upload = state.uploads.get(source.file);
+        if (upload) source.url = upload.url;
+        else source.url = old.sources.find((s) => s.file === source.file)?.url || source.url;
+      }
+    }
+    const edited = code !== old.python || bundle.sources.some((src) => state.uploads.has(src.file));
+    // native measurements and reference results belong to the original pipeline
+    bundle.measurements = edited ? null : old.measurements;
+    bundle.reference = edited ? [] : old.reference;
+    if (edited) {
+      bundle.description = `Your pipeline, transpiled by mlinspect ${bundle.transpiled_in === 'browser'
+        ? 'in this browser (Python with Pyodide)' : 'on the server'} in ${fmtMs(bundle.transpile_ms)}.`;
+      state.liveMeasurements = {};
+    }
     document.body.classList.remove('editing');
     $('#edit').textContent = 'Edit';
     showCodeTab('python');
     setBundle(bundle, false);
+    engineStatus();
   } catch (e) {
-    alert(`Transpilation failed: ${e.message}`);
-  } finally {
+    console.error(e);
+    const lines = e.message.trim().split('\n');
+    setStatus(`Transpilation failed: ${esc(lines[lines.length - 1])}`, 'error');
+    alert(`Transpilation failed:\n\n${lines.slice(-12).join('\n')}`);
     setBusy(false);
+    return;
   }
+  setBusy(false);
   await runPipeline();
 }
 
@@ -513,5 +576,5 @@ async function measureNative() {
   }
 }
 
-window.mlinspect = { state, runPipeline, loadScenario, toggleSensitive, selectStep, highlightPython };
+window.mlinspect = { state, transpiler, transpileEdited, runPipeline, loadScenario, toggleSensitive, selectStep, highlightPython };
 main();
